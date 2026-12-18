@@ -389,9 +389,9 @@
         left: '50%',
         transform: 'translateX(-50%)',
         zIndex: '2147483647',
-        background: '#0f172a',
-        color: '#38bdf8',
-        border: '1px solid #38bdf8',
+        background: '#09070d',
+        color: '#fb7185',
+        border: '1px solid #e11d48',
         borderRadius: '8px',
         padding: '8px 14px',
         font: '600 13px/1.4 system-ui, sans-serif',
@@ -411,7 +411,7 @@
         if (target && !isOwnElement(target)) {
           hovered = target;
           prevOutline = target.style.outline;
-          target.style.outline = '3px solid #38bdf8';
+          target.style.outline = '3px solid #e11d48';
         }
       };
 

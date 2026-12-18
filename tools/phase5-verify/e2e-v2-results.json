@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-18T19:12:19.345Z",
+  "startedAt": "2026-12-18T19:30:38.407Z",
   "zipPath": "dist/comiclens-ai-v1.0.0.zip",
   "msedgeInstalled": false,
   "checks": {
@@ -36,7 +36,7 @@
       "ok": true,
       "translateCalls": 1,
       "status": "Hoàn tất trang 1 (4 thoại · @cf/google/gemma-4-26b-a4b-it).Trang 1/1",
-      "textSample": "#2worriedMuộn mất rồi...#4confrontationalĐịnh đi đâu đấy?#1shoutingNày, đợi đã!#3 SFXRầmĐã dịch↻ Dịch lại",
+      "textSample": "#2worriedMuộn lắm rồi đấy...#4questioningĐịnh đi đâu thế hả?#1shoutingNày, đợi đã!#3 SFXRầmĐã dịch↻ Dịch lại",
       "childCount": 2
     },
     "rapid20CycleMatrix": {
@@ -167,7 +167,7 @@
     "multiTabCoexistence": {
       "ok": true,
       "extraTranslateRequests": 0,
-      "tab2TextLen": 54
+      "tab2TextLen": 60
     },
     "swRestartPersistence": {
       "ok": true,
@@ -191,17 +191,17 @@
   },
   "swGatewayRequests": [
     {
-      "ts": 1797621142621,
+      "ts": 1797622241748,
       "method": "GET",
       "url": "https://comiclens-guest-gateway.nhutlmao251.workers.dev/v1/models"
     },
     {
-      "ts": 1797621142893,
+      "ts": 1797622242009,
       "method": "POST",
       "url": "https://comiclens-guest-gateway.nhutlmao251.workers.dev/v1/translate"
     },
     {
-      "ts": 1797621164291,
+      "ts": 1797622266183,
       "method": "POST",
       "url": "https://comiclens-guest-gateway.nhutlmao251.workers.dev/v1/translate"
     }
@@ -221,7 +221,7 @@
     }
   ],
   "chromeVersion": "Chrome/159.0.8154.112",
-  "extId": "ihgclblhamlehbnbeiflaikaodhlhnjc",
+  "extId": "fcpckedffncfgghkelleoaebafengojh",
   "allPassed": true,
-  "finishedAt": "2026-12-18T19:12:57.902Z"
+  "finishedAt": "2026-12-18T19:31:22.164Z"
 }

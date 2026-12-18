@@ -22,9 +22,9 @@ const hasFlag = (args, name) => args.includes(`--${name}`);
 export function defaultInstallDir() {
   if (process.platform === 'win32') {
     const base = process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local');
-    return join(base, 'ComicLensAI', 'extension');
+    return join(base, 'Yomira', 'extension');
   }
-  return join(homedir(), '.local', 'share', 'comiclens-ai', 'extension');
+  return join(homedir(), '.local', 'share', 'yomira', 'extension');
 }
 
 export function detectBrowsers() {

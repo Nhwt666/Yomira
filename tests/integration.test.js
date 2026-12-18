@@ -1109,16 +1109,19 @@ test('Scenario 7: Capturing visible region in middle of 10,000px Webtoon maps ca
   const translationLayer = overlayRoot.children[0];
   await waitFor(() => translationLayer.children.length > 0, { label: 'callout rendered' });
 
-  // In Callout mode: child[0] is svg, child[1] is cyan bounding box div, child[2] is callout card div
-  const cyanBox = translationLayer.children.find(
-    (c) => c.tagName === 'DIV' && c.style.border?.includes('rgba(56, 189, 248, 0.85)')
+  // In Callout mode: child[0] is svg, child[1] is callout bounding box div, child[2] is callout card div
+  const calloutBox = translationLayer.children.find(
+    (c) =>
+      c.tagName === 'DIV' &&
+      c.getAttribute?.('data-comiclens-role') === 'callout-box' &&
+      c.style.border?.includes('rgba(244, 63, 94, 0.85)')
   );
-  assert.ok(cyanBox, 'Cyan callout box rendered');
+  assert.ok(calloutBox, 'Tokyo Ghoul crimson callout box rendered');
   // 4000 + (180/1000) * 1000 = 4180px! (Previously buggy code rendered 1800px!)
-  assert.equal(cyanBox.style.top, '4180px');
-  assert.equal(cyanBox.style.height, '140px');
-  assert.equal(cyanBox.style.left, '64px');
-  assert.equal(cyanBox.style.width, '272px');
+  assert.equal(calloutBox.style.top, '4180px');
+  assert.equal(calloutBox.style.height, '140px');
+  assert.equal(calloutBox.style.left, '64px');
+  assert.equal(calloutBox.style.width, '272px');
 
   // Also verify Smart Mask mode maps strictly inside captureRegion (around 4200px, NOT 2000px!)
   const maskBtn = findBtn(host.shadowRoot, 'Đè chữ');

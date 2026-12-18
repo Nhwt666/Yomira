@@ -749,10 +749,10 @@
           : isWarn
             ? 'rgba(180, 83, 9, 0.94)'
             : isRunning
-              ? 'rgba(3, 105, 161, 0.92)'
-              : 'rgba(15, 23, 42, 0.86)',
-        color: '#f8fafc',
-        border: `1px solid ${isErr ? '#fca5a5' : isWarn ? '#fbbf24' : '#38bdf8'}`,
+              ? 'rgba(159, 18, 57, 0.94)'
+              : 'rgba(11, 8, 16, 0.90)',
+        color: '#f4f4f5',
+        border: `1px solid ${isErr ? '#fca5a5' : isWarn ? '#fbbf24' : '#f43f5e'}`,
         borderRadius: '999px',
         padding: '3px 9px',
         fontSize: '11px',
@@ -777,9 +777,9 @@
         retryBtn.type = 'button';
         retryBtn.textContent = '↻ Dịch lại';
         Object.assign(retryBtn.style, {
-          background: 'rgba(15, 23, 42, 0.9)',
-          color: '#38bdf8',
-          border: '1px solid #38bdf8',
+          background: 'rgba(11, 8, 16, 0.92)',
+          color: '#fb7185',
+          border: '1px solid #f43f5e',
           borderRadius: '999px',
           padding: '3px 8px',
           fontSize: '11px',
@@ -803,7 +803,7 @@
         capBtn.type = 'button';
         capBtn.textContent = '📷 Chụp vùng nhìn thấy';
         Object.assign(capBtn.style, {
-          background: '#0284c7',
+          background: '#e11d48',
           color: '#fff',
           border: 'none',
           borderRadius: '999px',
@@ -1046,8 +1046,8 @@
       const allItems = [...leftItems, ...rightItems];
       for (const item of allItems) {
         const needsReview = Boolean(item.bubble.lockedViolation || item.bubble.needsReview);
-        const defaultBorder = needsReview ? 'rgba(245, 158, 11, 0.92)' : 'rgba(56, 189, 248, 0.85)';
-        const defaultCardBorder = needsReview ? 'rgba(245, 158, 11, 0.88)' : 'rgba(56, 189, 248, 0.7)';
+        const defaultBorder = needsReview ? 'rgba(245, 158, 11, 0.92)' : 'rgba(244, 63, 94, 0.85)';
+        const defaultCardBorder = needsReview ? 'rgba(245, 158, 11, 0.88)' : 'rgba(244, 63, 94, 0.72)';
         const boxEl = document.createElement('div');
         boxEl.setAttribute('data-comiclens-role', 'callout-box');
         boxEl.setAttribute('data-comiclens-bubble-order', item.id);
@@ -1061,7 +1061,7 @@
           height: `${item.bH}px`,
           border: `1.5px ${isSfx ? 'dashed' : 'solid'} ${defaultBorder}`,
           borderRadius: '4px',
-          background: needsReview ? 'rgba(245, 158, 11, 0.1)' : 'rgba(56, 189, 248, 0.06)',
+          background: needsReview ? 'rgba(245, 158, 11, 0.1)' : 'rgba(244, 63, 94, 0.07)',
           boxSizing: 'border-box',
           pointerEvents: 'auto',
           transition: 'background 0.15s, border-color 0.15s'
@@ -1085,8 +1085,8 @@
           left: `${cardLeft}px`,
           top: `${cardTop}px`,
           width: `${cardWidth}px`,
-          background: 'rgba(15, 23, 42, 0.92)',
-          color: '#f8fafc',
+          background: 'rgba(10, 8, 15, 0.94)',
+          color: '#f4f4f5',
           border: `1px solid ${defaultCardBorder}`,
           borderRadius: '8px',
           padding: '7px 10px',
@@ -1107,7 +1107,7 @@
           justifyContent: 'space-between',
           alignItems: 'center',
           fontSize: '10px',
-          color: needsReview ? '#fbbf24' : '#7dd3fc',
+          color: needsReview ? '#fbbf24' : '#fda4af',
           marginBottom: '2px',
           userSelect: 'none'
         });
@@ -1143,11 +1143,11 @@
 
         // Leader line connecting bounding box to callout card
         const line = document.createElementNS(SVG_NS, 'line');
-        line.setAttribute('stroke', 'rgba(56, 189, 248, 0.72)');
+        line.setAttribute('stroke', 'rgba(244, 63, 94, 0.78)');
         line.setAttribute('stroke-width', '1.5');
         const dot = document.createElementNS(SVG_NS, 'circle');
         dot.setAttribute('r', '3');
-        dot.setAttribute('fill', '#38bdf8');
+        dot.setAttribute('fill', '#f43f5e');
 
         const updateLine = () => {
           const boxAnchorX = item.side === 'left' ? item.bLeft : item.bLeft + item.bW;
@@ -1166,13 +1166,17 @@
 
         // Hover highlight pair
         const setHighlight = (on) => {
-          boxEl.style.background = on ? 'rgba(56, 189, 248, 0.22)' : 'rgba(56, 189, 248, 0.06)';
-          boxEl.style.borderColor = on ? '#facc15' : 'rgba(56, 189, 248, 0.85)';
-          cardEl.style.borderColor = on ? '#facc15' : 'rgba(56, 189, 248, 0.7)';
+          boxEl.style.background = on
+            ? 'rgba(244, 63, 94, 0.22)'
+            : needsReview
+              ? 'rgba(245, 158, 11, 0.1)'
+              : 'rgba(244, 63, 94, 0.07)';
+          boxEl.style.borderColor = on ? '#fde047' : defaultBorder;
+          cardEl.style.borderColor = on ? '#fde047' : defaultCardBorder;
           cardEl.style.zIndex = on ? '4' : '2';
-          line.setAttribute('stroke', on ? '#facc15' : 'rgba(56, 189, 248, 0.72)');
+          line.setAttribute('stroke', on ? '#fde047' : 'rgba(244, 63, 94, 0.78)');
           line.setAttribute('stroke-width', on ? '2.5' : '1.5');
-          dot.setAttribute('fill', on ? '#facc15' : '#38bdf8');
+          dot.setAttribute('fill', on ? '#fde047' : '#f43f5e');
         };
         boxEl.addEventListener('mouseenter', () => setHighlight(true));
         boxEl.addEventListener('mouseleave', () => setHighlight(false));
@@ -1235,9 +1239,9 @@
         top: `${mapRect.offsetY + mapRect.height + 6}px`,
         width: `${panelWidth}px`,
         maxWidth: `${maxPanelW}px`,
-        background: 'rgba(15, 23, 42, 0.94)',
-        color: '#f8fafc',
-        border: '1px solid rgba(56, 189, 248, 0.65)',
+        background: 'rgba(10, 8, 15, 0.95)',
+        color: '#f4f4f5',
+        border: '1px solid rgba(244, 63, 94, 0.68)',
         borderRadius: '8px',
         padding: '8px 10px',
         boxSizing: 'border-box',
@@ -1268,7 +1272,7 @@
           top: `${bTop}px`,
           width: `${bW}px`,
           height: `${bH}px`,
-          border: '1.5px solid rgba(56, 189, 248, 0.85)',
+          border: '1.5px solid rgba(244, 63, 94, 0.85)',
           borderRadius: '4px',
           pointerEvents: 'none'
         });
@@ -1279,7 +1283,7 @@
           position: 'absolute',
           top: '-10px',
           left: '-8px',
-          background: '#0284c7',
+          background: '#e11d48',
           color: '#fff',
           borderRadius: '999px',
           padding: '1px 6px',
@@ -1296,7 +1300,7 @@
         if (needsReview) row.setAttribute('data-comiclens-needs-review', 'true');
         const tag = document.createElement('strong');
         tag.textContent = needsReview ? `[${num} ⚠] ` : `[${num}] `;
-        tag.style.color = needsReview ? '#fbbf24' : '#38bdf8';
+        tag.style.color = needsReview ? '#fbbf24' : '#fb7185';
         const txt = document.createElement('span');
         txt.textContent = b.translation;
         row.appendChild(tag);

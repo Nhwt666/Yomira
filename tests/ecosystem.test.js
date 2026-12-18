@@ -200,6 +200,31 @@ test('CLI comiclens install & pack-release produce clean extension build, valid 
     const manifestJson = JSON.parse(readFileSync(join(outDir, 'release-manifest.json'), 'utf8'));
     assert.equal(manifestJson.sha256, actualHash);
     assert.ok(manifestJson.verifiedFreeModels.includes('@cf/qwen/qwen3.8-27b'));
+
+    // 3. Zero-dependency PowerShell one-command installer local verification (Windows)
+    if (process.platform === 'win32') {
+      const psInstallDir = join(tmp, 'yomira-ps');
+      execFileSync(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-File',
+          join(ROOT, 'install.ps1'),
+          '-Dir',
+          psInstallDir,
+          '-NoOpen',
+          '-Offline'
+        ],
+        { encoding: 'utf8' }
+      );
+      assert.equal(existsSync(join(psInstallDir, 'manifest.json')), true);
+      assert.equal(existsSync(join(psInstallDir, 'src/background/service-worker.js')), true);
+      assert.equal(existsSync(join(psInstallDir, 'assets/ocr/ppocrv5_mobile_det.onnx')), true);
+      assert.equal(existsSync(join(psInstallDir, 'worker')), false, 'ps installer must not copy worker/');
+      assert.equal(existsSync(join(psInstallDir, 'tests')), false, 'ps installer must not copy tests/');
+    }
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

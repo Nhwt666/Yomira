@@ -27,7 +27,7 @@
 
 - **Context & Emotion, not rigid word-for-word machine translation:** Tracks characters, directional pronoun pairs (`A → B` independent of `B → A`), temporary fight/scene emotions, and story chronology so characters stay consistent across chapters and never leak future plot spoilers when re-reading earlier chapters.
 - **Hybrid Local + Vision OCR:** Bundles **PP-OCRv5 Mobile Detection (ONNX)** via **ONNX Runtime Web** (`WebGPU` `p50 = 84 ms` with automatic `WASM CPU` fallback `p50 = 512 ms`) completely inside the extension — **0 CDN script fetches**, **0 Python/Node runtime required for reading**.
-- **Clean, Modern Floating Toolbar & Artwork-Safe Rendering:** Compact dark-glass **Yomira** reader bar (2 primary actions + 3-way mode switcher upfront, secondary tools & presets tucked cleanly inside the `⚙` drawer) with instant switching (`Alt+T` or hold `Alt` to peek original) between **Original**, **Floating Callout** (SVG leader lines & 480px mobile stacked mode), and **Smart Mask** (pixel-refined text bounds, inscribed-ellipse background sampling, and automatic per-bubble fallback to Callout over busy hair/artwork).
+- **Clean, Modern Tokyo Ghoul UI & Artwork-Safe Rendering:** Styled in a **Tokyo Ghoul** obsidian-black & crimson Kakugan theme with custom crimson icons, compact dark-glass **Yomira** reader bar (2 primary actions + 3-way mode switcher upfront, secondary tools & presets tucked cleanly inside the `⚙` drawer), and instant switching (`Alt+T` or hold `Alt` to peek original) between **Original**, **Floating Callout** (SVG leader lines & 480px mobile stacked mode), and **Smart Mask** (pixel-refined text bounds, inscribed-ellipse background sampling, and automatic per-bubble fallback to Callout over busy hair/artwork).
 
 ---
 
@@ -133,34 +133,33 @@ Yomira (ComicLens AI)
 
 ## Quick Start
 
-### Option 1 — One-Command Install (Recommended)
+### Option 1 — One-Command Install from GitHub (Zero Node.js, Zero Git Required)
 
-Requires **Node.js >= 20** (Windows / macOS / Linux):
+Run **one command** directly in your terminal — it downloads the clean extension package (including bundled `PP-OCRv5` ONNX + WASM), extracts it to your local app folder, copies the extension path to your clipboard, and opens `chrome://extensions`:
+
+**Windows (PowerShell):**
+
+```powershell
+irm https://raw.githubusercontent.com/Nhwt666/Yomira/main/install.ps1 | iex
+```
+
+**macOS / Linux:**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Nhwt666/Yomira/main/install.sh | bash
+```
+
+Then complete Chrome/Edge's 1-time local load step:
+1. Enable **Developer mode** (top right on `chrome://extensions`).
+2. Click **Load unpacked**, press `Ctrl+V` (path is already copied!), and select the folder.
+3. Click the **Extensions puzzle icon** in the toolbar and **Pin Yomira** so the crimson speech-bubble icon appears — then click it on any manga/comic page and hit **Dịch trang**.
+
+### Option 2 — Local Clone / Developer CLI (Node.js >= 20)
 
 ```bash
 git clone https://github.com/Nhwt666/Yomira.git
 cd Yomira
-npm run install:ext
-```
-
-Or on Windows directly:
-
-```cmd
-.\install.cmd
-```
-
-```powershell
-.\install.ps1
-```
-
-The installer builds a clean extension folder, pre-configures **Auto — Free Guest**, copies the unpacked path to your clipboard, and opens `chrome://extensions`:
-1. Enable **Developer mode** (top right).
-2. Click **Load unpacked** and paste the copied path.
-3. Open any manga/comic page, click the **Yomira / ComicLens** icon, opt in to **Free Guest** (or pick your preferred provider), and click **Translate**.
-
-### Option 2 — CLI & Developer Commands
-
-```bash
+.\install.ps1           # Or .\install.cmd on Windows / ./install.sh on macOS & Linux
 npm run test:all        # Run all 156 automated tests (136 extension + 20 worker)
 npm run pack:release    # Build dist/comiclens-ai-v1.0.0.zip + SHA256SUMS.txt + release-manifest.json
 npm run doctor          # Check Guest Gateway health, Ollama/LM Studio, and browser setup
@@ -210,7 +209,7 @@ Yomira/
 | **Static Security & Syntax Audit** | **49 / 49** files valid, **0** unsafe DOM/eval patterns, **0** CDN runtime scripts | `.github/workflows/ci.yml` |
 | **Chrome 159 Extracted-ZIP E2E** | **10 / 10 PASS** (Fresh install, DB `v1→v2`, Live Guest AI, 20-cycle mode/zoom/480px matrix, Reload cache, Offline mode, Mixed Smart Mask + Callout, Multi-tab, SW restart, `0` console errors) | [e2e-v2-results.json](tools/phase5-verify/e2e-v2-results.json) |
 | **Local PP-OCRv5 Benchmarks (Chrome 159)** | WebGPU **`p50 = 84 ms`** · WASM CPU fallback **`p50 = 512 ms`** · Peak JS heap **`1.44 MiB`** | [BENCHMARK-ABC.md](tools/phase5-verify/BENCHMARK-ABC.md) |
-| **Packaged Release Size (All-Inclusive Local OCR)** | **`11.45 MiB`** (`11,728.3 KiB` compressed ZIP, zero external runtime dependencies) | `npm run pack:release` |
+| **Packaged Release Size (All-Inclusive Local OCR)** | **`11.47 MiB`** (`11,744.5 KiB` compressed ZIP, zero external runtime dependencies) | `npm run pack:release` |
 
 ### Current Scope & Known Limitations (Beta / Limited Testing)
 - Benchmarks and E2E verification currently cover synthetic multi-language pages (`ja`/`ko`/`zh`/`en`) and mixed flat/textured pages; a full 40-page licensed real-scan benchmark and 50–100 page long-session RAM telemetry profile remain before Stable `v1.0.0`.
