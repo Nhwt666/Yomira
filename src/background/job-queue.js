@@ -34,6 +34,7 @@ import {
   mergeSeriesMemory,
   resolvePrePageContext,
   resolvePrePageTimelineState,
+  resolvePostPageTimelineState,
   compareTimelinePoints,
   buildPostPageSnapshot,
   commitPageSnapshotToChapter,
@@ -81,6 +82,7 @@ import {
   prepareImageForTranslation,
   createDetectorSliceTransform,
   samplePreSlicedBubblesBackground,
+  samplePreSlicedRegionRgba,
   base64ToUint8Array,
   uint8ArrayToBase64,
   validateIncomingBase64Size
@@ -1734,6 +1736,14 @@ export class TranslationJobQueue {
             }
           }
         },
+        sampleRegionRgba: (origBoxPx, padPx = 16) =>
+          samplePreSlicedRegionRgba({
+            origBoxPx,
+            padPx,
+            preSlicedDescriptors,
+            origWidth: ps.origWidth,
+            origHeight: ps.origHeight
+          }),
         sampleBubblesBackground: async (bubbles, opts = {}) =>
           samplePreSlicedBubblesBackground({
             bubbles,
@@ -1954,7 +1964,15 @@ export class TranslationJobQueue {
             memoryUpdate: cached.memoryUpdate,
             isPartialCapture: false
           });
-          const postHash = await hashPrePageContext(restoredPost, seriesMemory);
+          const postSeriesForHash = flags.enableTimelineMemory
+            ? resolvePostPageTimelineState({
+                seriesMemory,
+                events: allRelationEvents,
+                chapterOrder,
+                pageIndex: job.pageIndex
+              })
+            : seriesMemory;
+          const postHash = await hashPrePageContext(restoredPost, postSeriesForHash);
           const nextChapter = commitPageSnapshotToChapter(chapterState, {
             pageIndex: job.pageIndex,
             preContextHash,
@@ -2339,23 +2357,32 @@ export class TranslationJobQueue {
             origHeight: prepared.origHeight
           });
           merged.bubbles = reconciled.bubbles;
-          // BUG-09: filter out repetitive background hatching/stripes/screentone BEFORE triggering repair
-          const filteredMissing = reconciled.missingCandidates.filter((reg) => {
-            if (typeof prepared.sampleRegionRgba !== 'function') return true;
+          // BUG-09 & BUG-13: filter out repetitive background hatching/stripes/screentone (including preSliced strips!) BEFORE triggering repair
+          const filteredMissing = [];
+          for (const reg of reconciled.missingCandidates) {
+            if (typeof prepared.sampleRegionRgba !== 'function') {
+              filteredMissing.push(reg);
+              continue;
+            }
             try {
-              const crop = prepared.sampleRegionRgba(reg.box, 16);
-              if (!crop) return true;
+              const crop = await prepared.sampleRegionRgba(reg.box, 16);
+              if (!crop) {
+                filteredMissing.push(reg);
+                continue;
+              }
               const check = isLikelyBackgroundTexture({
                 rgba: crop.rgba,
                 imgWidth: crop.width,
                 imgHeight: crop.height,
                 boxPx: crop.localBoxPx
               });
-              return !check.isTexture;
+              if (!check.isTexture) {
+                filteredMissing.push(reg);
+              }
             } catch {
-              return true;
+              filteredMissing.push(reg);
             }
-          });
+          }
           detectorMissingCandidates = filteredMissing.map((reg) => ({
             kind: 'MISSING_REGION',
             ownerSlice: reg.ownerSlice ?? 0,
@@ -2509,6 +2536,7 @@ export class TranslationJobQueue {
         !hasLockedViolations;
       let nextChapter = null;
       let invalidateDownstreamFrom = null;
+      let replacePageAt = null;
 
       // When rewinding to an earlier chapter (e.g. Ch 5 after Ch 80), never overwrite newer pairs on seriesMemory
       let seriesUpdateForCommit = combinedMemoryUpdate;
@@ -2543,26 +2571,33 @@ export class TranslationJobQueue {
         const postContextChanged = Boolean(
           prevPageSnap?.postContextHash && prevPageSnap.postContextHash !== postHash
         );
+        const hadPriorCurrentPageEvents = allRelationEvents.some(
+          (ev) =>
+            ev &&
+            ev.status === 'verified' &&
+            ev.effective !== false &&
+            ev.chapterOrder === chapterOrder &&
+            ev.pageIndex === job.pageIndex
+        );
         nextChapter = commitPageSnapshotToChapter(chapterState, {
           pageIndex: job.pageIndex,
           preContextHash,
           postContextHash: postHash,
           postSnapshot: postSnap
         });
-        // BUG-05: explicit forceRetranslate changing context or timeline events invalidates downstream timeline points
-        if (
-          flags.enableTimelineMemory &&
-          job.forceRetranslate &&
-          (postContextChanged || verifiedRelationEvents.length > 0)
-        ) {
-          invalidateDownstreamFrom = {
-            fromPoint: {
-              chapterOrder,
-              pageIndex: job.pageIndex,
-              bubbleOrder: Number.MAX_SAFE_INTEGER
-            },
-            inclusive: false
-          };
+        // BUG-11 & BUG-05: explicit forceRetranslate replaces prior events of THIS page & invalidates downstream timeline points
+        if (flags.enableTimelineMemory && job.forceRetranslate) {
+          replacePageAt = { chapterOrder, pageIndex: job.pageIndex };
+          if (postContextChanged || verifiedRelationEvents.length > 0 || hadPriorCurrentPageEvents) {
+            invalidateDownstreamFrom = {
+              fromPoint: {
+                chapterOrder,
+                pageIndex: job.pageIndex,
+                bubbleOrder: Number.MAX_SAFE_INTEGER
+              },
+              inclusive: false
+            };
+          }
         }
       }
 
@@ -2576,6 +2611,7 @@ export class TranslationJobQueue {
         seriesMemoryUpdate: isCompletePage ? seriesUpdateForCommit : null,
         timelinePoint: flags.enableTimelineMemory ? timelinePoint : null,
         invalidateDownstreamFrom,
+        replacePageAt,
         cacheEntry: isCompletePage ? finalResult : null,
         seriesMemory: null,
         chapterState: isCompletePage ? nextChapter : null,

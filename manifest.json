@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "ComicLens AI — Dịch Truyện Hiểu Ngữ Cảnh",
+  "name": "Yomira — Dịch Truyện Tranh AI Hiểu Ngữ Cảnh",
   "version": "1.0.0",
-  "description": "Dịch Manga, Manhwa/Webtoon, Manhua & Comic sang Tiếng Việt hiểu ngữ cảnh, cảm xúc và giữ xưng hô nhất quán với chế độ Callout & Smart Mask.",
+  "description": "Yomira (ComicLens AI) — Dịch Manga, Manhwa/Webtoon, Manhua & Comic sang Tiếng Việt hiểu ngữ cảnh, cảm xúc và giữ xưng hô nhất quán với Callout & Smart Mask.",
   "icons": {
     "16": "assets/icons/icon-16.png",
     "48": "assets/icons/icon-48.png",
@@ -34,7 +34,7 @@
     "type": "module"
   },
   "action": {
-    "default_title": "ComicLens AI",
+    "default_title": "Yomira",
     "default_popup": "src/popup/popup.html",
     "default_icon": {
       "16": "assets/icons/icon-16.png",

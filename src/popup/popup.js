@@ -377,7 +377,7 @@ $('chk-fallback').addEventListener('change', () => {
 $('btn-activate').addEventListener('click', async () => {
   const res = await sendBg({ type: 'POPUP_ACTIVATE_ACTIVE_TAB' });
   if (res.ok) {
-    showStatus('Đã bật thanh điều khiển ComicLens trên tab hiện tại.');
+    showStatus('Đã bật thanh điều khiển Yomira trên tab hiện tại.');
     window.close();
   } else {
     showStatus(res.error || 'Không bật được trên tab này.', true);

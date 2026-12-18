@@ -9,7 +9,7 @@
 <br/>
 
 [![CI](https://github.com/Nhwt666/Yomira/actions/workflows/ci.yml/badge.svg)](https://github.com/Nhwt666/Yomira/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/tests-150%2F150%20passing-22c55e?style=flat-square)](docs/testing-guide.md)
+[![Tests](https://img.shields.io/badge/tests-156%2F156%20passing-22c55e?style=flat-square)](docs/testing-guide.md)
 [![Chrome E2E](https://img.shields.io/badge/Chrome%20159%20E2E-10%2F10%20verified-0ea5e9?style=flat-square)](tools/phase5-verify/e2e-v2-results.json)
 [![Manifest V3](https://img.shields.io/badge/Chrome%20%2F%20Edge-Manifest%20V3-6366f1?style=flat-square)](manifest.json)
 [![Local OCR](https://img.shields.io/badge/PP--OCRv5-WebGPU%20%2B%20WASM-f59e0b?style=flat-square)](docs/ocr-architecture.md)
@@ -27,7 +27,7 @@
 
 - **Context & Emotion, not rigid word-for-word machine translation:** Tracks characters, directional pronoun pairs (`A → B` independent of `B → A`), temporary fight/scene emotions, and story chronology so characters stay consistent across chapters and never leak future plot spoilers when re-reading earlier chapters.
 - **Hybrid Local + Vision OCR:** Bundles **PP-OCRv5 Mobile Detection (ONNX)** via **ONNX Runtime Web** (`WebGPU` `p50 = 84 ms` with automatic `WASM CPU` fallback `p50 = 512 ms`) completely inside the extension — **0 CDN script fetches**, **0 Python/Node runtime required for reading**.
-- **Clean, Artwork-Safe Rendering:** Instantly switch (`Alt+T` or hold `Alt` to peek original) between **Original**, **Floating Callout** (with SVG leader lines & 480px mobile stacked mode), and **Smart Mask** (pixel-refined text bounds, inscribed-ellipse background sampling, and automatic per-bubble fallback to Callout over busy hair/artwork).
+- **Clean, Modern Floating Toolbar & Artwork-Safe Rendering:** Compact dark-glass **Yomira** reader bar (2 primary actions + 3-way mode switcher upfront, secondary tools & presets tucked cleanly inside the `⚙` drawer) with instant switching (`Alt+T` or hold `Alt` to peek original) between **Original**, **Floating Callout** (SVG leader lines & 480px mobile stacked mode), and **Smart Mask** (pixel-refined text bounds, inscribed-ellipse background sampling, and automatic per-bubble fallback to Callout over busy hair/artwork).
 
 ---
 
@@ -67,7 +67,7 @@
 - **Strictly `<= 1` Repair Budget:** Reconciles local detections with Vision AI output, packs only genuinely missing regions into a single compact collage, persists crash-safe per-region IndexedDB checkpoints (`requested` / `resolved` / `unresolved` / `recoveredBubbles`), and aborts upstream calls if checkpoint persistence fails.
 
 ### 2. 4-Layer Timeline Context Memory (IndexedDB v2)
-- **Character Memory:** Stable IDs (never merges distinct characters by duplicate name) with timeline-stamped `firstSeen`, `nameHistory`, `aliases`, `roleHistory`, and `facts` — re-reading Chapter 5 never leaks identities revealed in Chapter 80.
+- **Character Memory & Timeline Safety:** Stable IDs (never merges distinct characters by duplicate name) with timeline-stamped `firstSeen`, `nameHistory`, `aliases`, `roleHistory`, and `facts` — re-reading Chapter 5 never leaks identities revealed in Chapter 80; invalidated or `needsReview` page snapshots are skipped across intra-chapter and consecutive-chapter lookups, and retranslating a page atomically replaces stale AI events on that page while recomputing deterministic pre-page cache hashes.
 - **Directed Relationship Memory:** Tracks `A → B` independently from `B → A` and rejects ungrounded relationship proposals lacking verified same-direction dialogue evidence on the page.
 - **Scene Memory:** Isolates temporary emotions (fights, sarcasm, flashbacks) from long-term relationships so a single argument never overwrites how characters address each other.
 - **Timeline Memory & User Locks:** Pre-page (`bubbleOrder = 0`), intra-page, and post-page resolution prevent same-page future events from leaking backward; user-locked Glossary terms and pronouns (`[KHÓA]`) are enforced with visual review warnings (`⚠`) and excluded from rolling context if violated.
@@ -76,7 +76,7 @@
 - **Mode 0 (Original):** Restores the untouched page with zero lingering overlays (`Alt` peek / `Alt+T` toggle).
 - **Mode 1 (Floating Callout):** Drag-adjustable cards, SVG leader lines, collision resolution, and narrow-screen stacked fallback.
 - **Mode 2 (Smart Mask):** Pixel-level box refinement (`box-refiner.js`), flat & guarded gradient reconstruction, Vietnamese font fitting (`>= 12px`), per-bubble fallback on complex art or overflow, and independent instant SFX toggle (`0` extra AI requests).
-- **Long Webtoon & Pre-Sliced Support:** Decodes one slice at a time for background sampling, eliminating blind whole-page Callout fallbacks while keeping RAM usage bounded.
+- **Long Webtoon & Pre-Sliced Support:** Decodes one slice at a time (`samplePreSlicedRegionRgba`) for both texture/screentone filtering and background sampling, eliminating blind whole-page Callout fallbacks while keeping RAM usage bounded; deterministic 2D canvas pixel reads (`willReadFrequently: true`) keep reload image hashes and cache hits stable across GPU/CPU backing switches.
 
 ### 4. Privacy & MV3 Security by Design
 - **Zero CDN executable code** — ONNX Runtime Web, WASM binaries, model weights, and fonts are vendored locally with SHA-256 verification (`assets/ocr/MANIFEST.json`).
@@ -161,7 +161,7 @@ The installer builds a clean extension folder, pre-configures **Auto — Free Gu
 ### Option 2 — CLI & Developer Commands
 
 ```bash
-npm run test:all        # Run all 150 automated tests (130 extension + 20 worker)
+npm run test:all        # Run all 156 automated tests (136 extension + 20 worker)
 npm run pack:release    # Build dist/comiclens-ai-v1.0.0.zip + SHA256SUMS.txt + release-manifest.json
 npm run doctor          # Check Guest Gateway health, Ollama/LM Studio, and browser setup
 ```
@@ -195,7 +195,7 @@ Yomira/
 ├── worker/                  # Cloudflare Workers Free Guest Gateway + Durable Object QuotaManager
 ├── cli/                     # One-command installer & diagnostics CLI (`comiclens`)
 ├── scripts/                 # Reproducible MV3 release packager (`pack-release.mjs`)
-├── tests/                   # 130 Extension tests (unit, integration, timeline DB, OCR/CV, rendering)
+├── tests/                   # 136 Extension tests (unit, integration, timeline DB, OCR/CV, rendering)
 ├── tools/                   # Live Vision probes, A/B/C benchmarks & Chrome CDP E2E verification
 └── docs/                    # Architecture specs, API contract, benchmarks, walkthrough & showcase images
 ```
@@ -206,14 +206,14 @@ Yomira/
 
 | Verification Gate | Result | Evidence |
 |---|---|---|
-| **Automated Test Suite (`npm run test:all`)** | **150 / 150 PASS** (`130` extension + `20` worker) | `tests/*.test.js`, `worker/test/*.test.js` |
-| **Static Security & Syntax Audit** | **48 / 48** files valid, **0** unsafe DOM/eval patterns, **0** CDN runtime scripts | `.github/workflows/ci.yml` |
+| **Automated Test Suite (`npm run test:all`)** | **156 / 156 PASS** (`136` extension + `20` worker) | `tests/*.test.js`, `worker/test/*.test.js` |
+| **Static Security & Syntax Audit** | **49 / 49** files valid, **0** unsafe DOM/eval patterns, **0** CDN runtime scripts | `.github/workflows/ci.yml` |
 | **Chrome 159 Extracted-ZIP E2E** | **10 / 10 PASS** (Fresh install, DB `v1→v2`, Live Guest AI, 20-cycle mode/zoom/480px matrix, Reload cache, Offline mode, Mixed Smart Mask + Callout, Multi-tab, SW restart, `0` console errors) | [e2e-v2-results.json](tools/phase5-verify/e2e-v2-results.json) |
 | **Local PP-OCRv5 Benchmarks (Chrome 159)** | WebGPU **`p50 = 84 ms`** · WASM CPU fallback **`p50 = 512 ms`** · Peak JS heap **`1.44 MiB`** | [BENCHMARK-ABC.md](tools/phase5-verify/BENCHMARK-ABC.md) |
-| **Packaged Release Size (All-Inclusive Local OCR)** | **`11.45 MiB`** compressed ZIP (`32.82 MiB` unpacked, zero external runtime dependencies) | `npm run pack:release` |
+| **Packaged Release Size (All-Inclusive Local OCR)** | **`11.45 MiB`** (`11,728.3 KiB` compressed ZIP, zero external runtime dependencies) | `npm run pack:release` |
 
-### Current Scope & Known Limitations (Release Candidate)
-- Benchmarks and E2E verification currently cover synthetic multi-language pages (`ja`/`ko`/`zh`/`en`) and mixed flat/textured pages; a full 40-page licensed real-scan benchmark and 50–100 page long-session memory profile are planned before Stable `v1.0.0`.
+### Current Scope & Known Limitations (Beta / Limited Testing)
+- Benchmarks and E2E verification currently cover synthetic multi-language pages (`ja`/`ko`/`zh`/`en`) and mixed flat/textured pages; a full 40-page licensed real-scan benchmark and 50–100 page long-session RAM telemetry profile remain before Stable `v1.0.0`.
 - Live browser E2E has been verified on Google Chrome 159; Microsoft Edge E2E and interactive live OpenRouter OAuth token exchange remain manual checks.
 
 ---

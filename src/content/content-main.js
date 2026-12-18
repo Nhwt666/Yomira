@@ -321,8 +321,8 @@
       toolbar.updateState({
         statusText:
           settings?.activeLane === 'openrouter_oauth'
-            ? 'Chưa kết nối OpenRouter. Mở Popup ComicLens và bấm "Kết nối OpenRouter".'
-            : 'Chưa cấu hình API Key. Mở Popup ComicLens để nhập khóa & kiểm thử model.',
+            ? 'Chưa kết nối OpenRouter. Mở Popup Yomira và bấm "Kết nối OpenRouter".'
+            : 'Chưa cấu hình API Key. Mở Popup Yomira để nhập khóa & kiểm thử model.',
         isError: true
       });
       return;
@@ -706,7 +706,7 @@
       }
       const permHint =
         msg.errorCode === 'ORIGIN_PERMISSION_REQUIRED'
-          ? ` Mở Popup ComicLens để cấp quyền cho ${msg.origin || 'nguồn ảnh'} hoặc bấm "Chụp vùng".`
+          ? ` Mở Popup Yomira để cấp quyền cho ${msg.origin || 'nguồn ảnh'} hoặc bấm "Chụp vùng".`
           : '';
       const metricsText = formatMetricsText(msg.metrics);
       toolbar.updateState({

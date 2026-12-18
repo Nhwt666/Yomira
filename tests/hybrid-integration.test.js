@@ -1671,3 +1671,223 @@ test('BUG-08: IndexedDB repair checkpoint write failure aborts repair BEFORE cal
   assert.equal(done.result.bubbles[0].translation, 'Câu chính vẫn an toàn');
   assert.equal(await getCachedTranslation(done.result.cacheKey), null);
 });
+
+// =============================================================================
+// 8. Stabilization DB-State Regression Tests (BUG-11 & BUG-13)
+// =============================================================================
+
+test('BUG-11 Queue E2E: forceRetranslate on a page removes prior wrong AI relationship when retranslation has no relationship evidence', async () => {
+  let apiCall = 0;
+  const imgBytes = makeMockImageBytes(800, 1200, 81);
+  setupEnv({
+    fetchImpl: async () => {
+      apiCall++;
+      if (apiCall === 1) {
+        return makeGeminiResponse({
+          bubbles: [
+            {
+              order: 1,
+              bubble_box: [80, 500, 220, 860],
+              text_box: [100, 520, 200, 840],
+              type: 'speech',
+              emotion: 'warm',
+              speakerId: 'c01',
+              listenerId: 'c02',
+              confidence: 0.95,
+              original: '大好き',
+              translation: 'Anh yêu em!'
+            }
+          ],
+          memory_update: {
+            scene_summary: 'AI hiểu nhầm A và B là người yêu.',
+            characters: [{ id: 'c01', name: 'An', aliases: [] }, { id: 'c02', name: 'Bình', aliases: [] }],
+            relationships: [{ speakerId: 'c01', listenerId: 'c02', self: 'anh', other: 'em', relationship: 'người yêu' }]
+          }
+        });
+      }
+      return makeGeminiResponse({
+        bubbles: [
+          {
+            order: 1,
+            bubble_box: [80, 500, 220, 860],
+            text_box: [100, 520, 200, 840],
+            type: 'speech',
+            emotion: 'neutral',
+            speakerId: 'c01',
+            listenerId: 'unknown',
+            confidence: 0.95,
+            original: '助かるよ',
+            translation: 'Cảm ơn nhiều nhé!'
+          }
+        ],
+        memory_update: {
+          scene_summary: 'Chưa đủ bằng chứng quan hệ.',
+          characters: [{ id: 'c01', name: 'An', aliases: [] }],
+          relationships: []
+        }
+      });
+    }
+  });
+
+  const events = [];
+  const queue = new TranslationJobQueue({
+    getSettings: async () =>
+      defaultSettings({
+        quality: 'fast',
+        pipelineFlags: { enableLocalDetector: false, enableMissingTextRecovery: false, enableEnhancedMask: true, enableTimelineMemory: true }
+      }),
+    onJobEvent: (e) => events.push(e)
+  });
+
+  const j1 = await queue.enqueue({
+    tabId: 1,
+    documentId: 'd1',
+    pageKey: 'p_bug11_q',
+    seriesId: 's/bug11-q',
+    chapterId: 'ch-3',
+    chapterNumber: 3,
+    pageIndex: 1,
+    direction: 'rtl',
+    imageBase64: bytesToBase64(imgBytes)
+  });
+  await waitFor(() => events.find((e) => e.jobId === j1.jobId && e.status === 'done'));
+
+  assert.equal((await listRelationEventsForSeries('s/bug11-q')).filter((e) => e.status === 'verified').length, 1);
+  assert.equal((await getSeriesMemory('s/bug11-q')).relationships.length, 1);
+
+  const j2 = await queue.enqueue({
+    tabId: 1,
+    documentId: 'd1',
+    pageKey: 'p_bug11_q',
+    seriesId: 's/bug11-q',
+    chapterId: 'ch-3',
+    chapterNumber: 3,
+    pageIndex: 1,
+    direction: 'rtl',
+    forceRetranslate: true,
+    imageBase64: bytesToBase64(imgBytes)
+  });
+  await waitFor(() => events.find((e) => e.jobId === j2.jobId && e.status === 'done'));
+
+  const relEvents = await listRelationEventsForSeries('s/bug11-q');
+  assert.equal(relEvents.filter((e) => e.status === 'verified' && e.effective !== false).length, 0);
+  assert.equal(relEvents.filter((e) => e.status === 'invalidated').length, 1);
+  assert.equal((await getSeriesMemory('s/bug11-q')).relationships.length, 0, 'Wrong AI relationship MUST be purged after forceRetranslate');
+});
+
+test('BUG-13 Queue E2E: preSliced strip applies texture filter and suppresses striped background false-positive repair', async () => {
+  const sliceW = 320;
+  const sliceH = 300;
+  // Slice 0: flat white dialogue bubble
+  const rgba0 = makeSolidRgbaWithDarkText(sliceW, sliceH);
+  // Slice 1: dense wavy/striped hatching texture (no real text -> false positive from detector!)
+  const rgba1 = makeComplexTexturedRgba(sliceW, sliceH);
+
+  let apiCalls = 0;
+  setupEnv({
+    fetchImpl: async () => {
+      apiCalls++;
+      if (apiCalls === 1) {
+        return makeGeminiResponse({
+          bubbles: [
+            {
+              order: 1,
+              bubble_box: [200, 200, 700, 800],
+              text_box: [250, 250, 650, 750],
+              type: 'speech',
+              emotion: 'neutral',
+              speakerId: 'unknown',
+              listenerId: 'unknown',
+              confidence: 0.96,
+              original: 'こんにちは',
+              translation: 'Xin chào!'
+            }
+          ],
+          memory_update: { scene_summary: '', characters: [], relationships: [] }
+        });
+      }
+      return makeGeminiResponse({
+        bubbles: [],
+        memory_update: { scene_summary: '', characters: [], relationships: [] }
+      });
+    }
+  });
+
+  const mockDetector = {
+    init: async () => ({ ok: true, backend: 'wasm' }),
+    detectSlice: async ({ sliceId }) => {
+      if (sliceId === 's1') {
+        // False-positive detection right in the middle of dense striped hatching on Slice 1
+        return {
+          ok: true,
+          backend: 'wasm',
+          sliceId,
+          detections: [{ box: [60, 40, 200, 260], score: 0.92 }]
+        };
+      }
+      return {
+        ok: true,
+        backend: 'wasm',
+        sliceId,
+        detections: [{ box: [75, 80, 195, 240], score: 0.96 }]
+      };
+    }
+  };
+
+  const events = [];
+  const queue = new TranslationJobQueue({
+    getSettings: async () => defaultSettings({ quality: 'balanced' }),
+    onJobEvent: (e) => events.push(e),
+    detectorClient: mockDetector
+  });
+
+  const b64Slice = bytesToBase64(makeMockImageBytes(sliceW, sliceH, 82));
+  const enq = await queue.enqueue({
+    tabId: 1,
+    documentId: 'd1',
+    pageKey: 'p_bug13',
+    seriesId: 's/bug13',
+    chapterId: 'ch-1',
+    chapterNumber: 1,
+    pageIndex: 0,
+    direction: 'ltr',
+    preSliced: {
+      imageHash: 'hash_bug13_presliced',
+      origWidth: sliceW,
+      origHeight: 600,
+      slices: [
+        {
+          index: 0,
+          offsetY: 0,
+          sliceHeight: 300,
+          scaledWidth: sliceW,
+          scale: 1,
+          origWidth: sliceW,
+          origHeight: 600,
+          imageBase64: b64Slice,
+          rgba: rgba0,
+          rgbaWidth: sliceW,
+          rgbaHeight: sliceH
+        },
+        {
+          index: 1,
+          offsetY: 300,
+          sliceHeight: 300,
+          scaledWidth: sliceW,
+          scale: 1,
+          origWidth: sliceW,
+          origHeight: 600,
+          imageBase64: b64Slice,
+          rgba: rgba1,
+          rgbaWidth: sliceW,
+          rgbaHeight: sliceH
+        }
+      ]
+    }
+  });
+
+  const done = await waitFor(() => events.find((e) => e.jobId === enq.jobId && e.status === 'done'));
+  assert.equal(apiCalls, 2, 'preSliced texture filter MUST suppress striped Slice 1 false positive (0 repair calls; only 2 primary slices!)');
+  assert.equal(done.pageStatus, 'DONE');
+  assert.equal(done.result.bubbles.length, 1);
+});

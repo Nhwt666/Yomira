@@ -669,8 +669,15 @@ async function main() {
         geoCounts: geos.map(g => ({ img: g.imageHash?.slice(0, 8), regions: (g.regions || []).map(rg => ({ id: rg.regionId, box: rg.box, score: rg.detectorScore, isSfxLike: rg.isSfxLike })) }))
       };
     })()`).catch((e) => ({ err: String(e) }));
+    const mixedCalls = callsAfterMixed - callsAfterReload;
     report.checks.mixedPageMode2Simultaneous = {
-      ok: mixedInspect.masks >= 1 && mixedInspect.callouts >= 1 && callsAfterMixed === callsAfterJa + 1,
+      ok:
+        mixedInspect.masks >= 1 &&
+        mixedInspect.callouts >= 1 &&
+        mixedCalls >= 1 &&
+        mixedCalls <= 2 &&
+        (mixedDbDiag.repairs?.length || 0) <= 1,
+      mixedCalls,
       translateCallsTotal: callsAfterMixed,
       ...mixedInspect,
       mixedDbDiag

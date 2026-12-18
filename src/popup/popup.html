@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ComicLens AI</title>
+  <title>Yomira</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
   <header class="top-bar">
     <div class="brand">
-      <img src="../../assets/icons/icon-48.png" alt="ComicLens AI" width="24" height="24">
+      <img src="../../assets/icons/icon-48.png" alt="Yomira" width="26" height="26">
       <div>
-        <h1>ComicLens AI</h1>
-        <span class="subtitle">Dịch truyện hiểu ngữ cảnh · Open Source MV3</span>
+        <h1>Yomira</h1>
+        <span class="subtitle">Dịch truyện tranh hiểu ngữ cảnh · MV3</span>
       </div>
     </div>
     <button id="btn-activate" class="btn primary">Bật trên tab này</button>
@@ -24,7 +24,7 @@
     <!-- Pending optional host permissions for blocked comic CDNs -->
     <section id="sec-pending-perms" class="card hidden">
       <h2>Quyền nguồn ảnh đang chờ</h2>
-      <p class="hint">Trang đang đọc có ảnh khác nguồn bị chặn tải. Cấp quyền đọc theo nguồn (không gửi cookie) hoặc dùng nút "Chụp vùng" trên thanh dịch.</p>
+      <p class="hint">Trang đang đọc có ảnh khác nguồn bị chặn tải. Cấp quyền đọc theo nguồn (không gửi cookie) hoặc dùng "Chụp" trong thanh công cụ.</p>
       <div id="pending-origins-list" class="perm-list"></div>
     </section>
 
@@ -37,13 +37,13 @@
       <p id="simple-mode-desc" class="hint">Chế độ Auto tự chọn model Vision miễn phí tốt nhất đã kiểm chứng (Gemma 4 26B + Qwen 3.8 27B fallback). Không cần API key.</p>
 
       <div id="wrap-guest" class="hidden">
-        <p class="hint">Free Guest gửi ảnh trang đang dịch, tóm tắt cảnh và Glossary liên quan tới Cloudflare Workers AI qua cổng ComicLens. Không gửi URL trang, cookie hay lịch sử duyệt.</p>
+        <p class="hint">Free Guest gửi ảnh trang đang dịch, tóm tắt cảnh và Glossary liên quan tới Cloudflare Workers AI qua cổng Yomira. Không gửi URL trang, cookie hay lịch sử duyệt.</p>
         <button id="btn-guest-optin" class="btn primary" type="button">Đồng ý &amp; bật Free Guest</button>
       </div>
 
       <div class="update-row">
         <button id="btn-check-update" class="btn btn-sm" type="button">Kiểm tra bản mới</button>
-        <span id="update-status" class="hint">Bản cài đặt sẵn sàng</span>
+        <span id="update-status" class="hint">Sẵn sàng</span>
       </div>
     </section>
 

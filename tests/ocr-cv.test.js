@@ -30,7 +30,8 @@ import {
 import { refineSingleBubbleBox, refineBubblesWithPixels } from '../src/core/box-refiner.js';
 import {
   createDetectorSliceTransform,
-  samplePreSlicedBubblesBackground
+  samplePreSlicedBubblesBackground,
+  samplePreSlicedRegionRgba
 } from '../src/background/image-pipeline.js';
 import {
   createDetectorClient,
@@ -657,4 +658,102 @@ test('BUG-09: isLikelyBackgroundTexture rejects periodic hatching, curved wavy h
   // 6) Uniform blank mock buffer must never be falsely rejected
   const blank = makeCanvasRgba(w, h, [255, 255, 255, 255]);
   assert.equal(isLikelyBackgroundTexture({ rgba: blank, imgWidth: w, imgHeight: h, boxPx }).isTexture, false);
+});
+
+test('BUG-13: samplePreSlicedRegionRgba decodes intersecting slice(s) one at a time and enables seam + single-slice texture filtering', async () => {
+  const sliceW = 240;
+  const sliceH = 200;
+  const origWidth = 240;
+  const origHeight = 400;
+
+  // Slice 0 (y=0..200): continuous vertical stripes spanning down across seam
+  const rgba0 = makeCanvasRgba(sliceW, sliceH, [245, 245, 245, 255]);
+  for (let y = 0; y < sliceH; y++) {
+    for (let x = 0; x < sliceW; x++) {
+      if (x % 6 < 2) {
+        const i = (y * sliceW + x) * 4;
+        rgba0[i] = 18; rgba0[i + 1] = 18; rgba0[i + 2] = 18;
+      }
+    }
+  }
+  // Slice 1 (y=200..400): top 60px continues the exact stripes across the seam, bottom part has a clean white text box
+  const rgba1 = makeCanvasRgba(sliceW, sliceH, [255, 255, 255, 255]);
+  for (let y = 0; y < 70; y++) {
+    for (let x = 0; x < sliceW; x++) {
+      if (x % 6 < 2) {
+        const i = (y * sliceW + x) * 4;
+        rgba1[i] = 18; rgba1[i + 1] = 18; rgba1[i + 2] = 18;
+      }
+    }
+  }
+  for (const [gx1, gy1, gx2, gy2] of [
+    [52, 105, 68, 128], [76, 103, 96, 126], [104, 106, 124, 128], [134, 104, 160, 126]
+  ]) {
+    fillRectRgba(rgba1, sliceW, sliceH, gx1, gy1, gx1 + 3, gy2, [15, 15, 15, 255]);
+    fillRectRgba(rgba1, sliceW, sliceH, gx1, gy1, gx2, gy1 + 3, [15, 15, 15, 255]);
+  }
+
+  const descriptors = [
+    { index: 0, offsetY: 0, sliceHeight: 200, scale: 1, origWidth, origHeight, base64: 's0' },
+    { index: 1, offsetY: 200, sliceHeight: 200, scale: 1, origWidth, origHeight, base64: 's1' }
+  ];
+
+  let activeDecoded = 0;
+  let maxConcurrent = 0;
+  let decodeCalls = 0;
+  const decodeSliceRgba = async (desc) => {
+    decodeCalls++;
+    activeDecoded++;
+    if (activeDecoded > maxConcurrent) maxConcurrent = activeDecoded;
+    return {
+      rgba: desc.index === 0 ? rgba0 : rgba1,
+      width: sliceW,
+      height: sliceH,
+      dispose: () => {
+        activeDecoded--;
+      }
+    };
+  };
+
+  // 1) Seam-spanning striped texture region (y=165..240) -> decodes 2 slices sequentially & detects periodicity!
+  const seamCrop = await samplePreSlicedRegionRgba({
+    origBoxPx: [165, 40, 240, 200],
+    padPx: 14,
+    preSlicedDescriptors: descriptors,
+    origWidth,
+    origHeight,
+    decodeSliceRgba
+  });
+  assert.ok(seamCrop);
+  assert.equal(maxConcurrent, 1);
+  assert.equal(activeDecoded, 0);
+  assert.equal(decodeCalls, 2);
+  const seamCheck = isLikelyBackgroundTexture({
+    rgba: seamCrop.rgba,
+    imgWidth: seamCrop.width,
+    imgHeight: seamCrop.height,
+    boxPx: seamCrop.localBoxPx
+  });
+  assert.equal(seamCheck.isTexture, true, `Seam-spanning stripes must be filtered (${JSON.stringify(seamCheck)})`);
+
+  // 2) Single-slice real dialogue region (y=300..340 inside Slice 1) -> decodes ONLY Slice 1 (1 call) & passes!
+  decodeCalls = 0;
+  const textCrop = await samplePreSlicedRegionRgba({
+    origBoxPx: [300, 44, 340, 176],
+    padPx: 16,
+    preSlicedDescriptors: descriptors,
+    origWidth,
+    origHeight,
+    decodeSliceRgba
+  });
+  assert.ok(textCrop);
+  assert.equal(decodeCalls, 1, 'Single-slice region MUST decode only 1 slice');
+  assert.equal(activeDecoded, 0);
+  const textCheck = isLikelyBackgroundTexture({
+    rgba: textCrop.rgba,
+    imgWidth: textCrop.width,
+    imgHeight: textCrop.height,
+    boxPx: textCrop.localBoxPx
+  });
+  assert.equal(textCheck.isTexture, false, `Real dialogue inside preSliced strip must pass (${JSON.stringify(textCheck)})`);
 });

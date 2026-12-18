@@ -613,7 +613,7 @@ async function handleContentMessage(msg, sender) {
         return {
           ok: false,
           code: 'GUEST_PERMISSION_REQUIRED',
-          error: 'Mở Popup ComicLens và bấm "Bật Free Guest" để cấp quyền cho cổng Cloudflare.'
+          error: 'Mở Popup Yomira và bấm "Bật Free Guest" để cấp quyền cho cổng Cloudflare.'
         };
       }
       const res = await saveSettings({

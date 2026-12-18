@@ -807,10 +807,15 @@ export function applyUserGlossaryEdit(seriesMemory, edits) {
   return next;
 }
 
+function isValidSnapshot(snap) {
+  return Boolean(snap && !snap.needsReview && !snap.invalidated);
+}
+
 /**
  * Resolves the pre-page context for translating `pageIndex`.
  * - Never reads from future pages (> pageIndex).
- * - If jumping ahead without pageIndex - 1, marks `missingContext: true`.
+ * - Never reuses stale `needsReview` or `invalidated` snapshots (BUG-10);
+ *   walks back to nearest valid prior snapshot and marks `missingContext: true` when a gap exists.
  * - Chains summary across chapters ONLY when previous chapter is confirmed consecutive.
  */
 export function resolvePrePageContext({ chapterState, pageIndex, prevChapterState = null }) {
@@ -826,14 +831,31 @@ export function resolvePrePageContext({ chapterState, pageIndex, prevChapterStat
       prevChapterState.lastMainPageIndex >= 0;
 
     if (isConsecutive) {
-      const lastSnap = prevChapterState.snapshotsByPage?.[prevChapterState.lastMainPageIndex];
-      if (lastSnap) {
+      const lastIdx = prevChapterState.lastMainPageIndex;
+      const lastSnap = prevChapterState.snapshotsByPage?.[lastIdx];
+      if (isValidSnapshot(lastSnap)) {
         return {
           sceneSummary: lastSnap.sceneSummary || '',
           recentLines: [], // fresh chapter starts with chained summary, no stale bubble lines
-          missingContext: false
+          missingContext: Boolean(lastSnap.missingContext)
         };
       }
+      // Last snapshot in prevChapter was invalidated/stale -> find nearest valid earlier snapshot & mark gap
+      for (let i = lastIdx - 1; i >= 0; i--) {
+        const snap = prevChapterState.snapshotsByPage?.[i];
+        if (isValidSnapshot(snap)) {
+          return {
+            sceneSummary: snap.sceneSummary || '',
+            recentLines: [],
+            missingContext: true
+          };
+        }
+      }
+      return {
+        sceneSummary: '',
+        recentLines: [],
+        missingContext: Boolean(lastSnap)
+      };
     }
     return {
       sceneSummary: '',
@@ -843,7 +865,7 @@ export function resolvePrePageContext({ chapterState, pageIndex, prevChapterStat
   }
 
   const immediatePrev = snapshots[pageIndex - 1];
-  if (immediatePrev) {
+  if (isValidSnapshot(immediatePrev)) {
     return {
       sceneSummary: immediatePrev.sceneSummary || '',
       recentLines: Array.isArray(immediatePrev.recentLines)
@@ -853,7 +875,19 @@ export function resolvePrePageContext({ chapterState, pageIndex, prevChapterStat
     };
   }
 
-  // Page jumped ahead without immediate previous page -> standalone without borrowing future pages
+  // Immediate previous snapshot missing or invalidated/needsReview -> fall back to nearest valid prior page & flag gap
+  for (let i = pageIndex - 2; i >= 0; i--) {
+    const snap = snapshots[i];
+    if (isValidSnapshot(snap)) {
+      return {
+        sceneSummary: snap.sceneSummary || '',
+        recentLines: Array.isArray(snap.recentLines) ? snap.recentLines.slice(-MAX_RECENT_LINES) : [],
+        missingContext: true
+      };
+    }
+  }
+
+  // Page jumped ahead or all prior snapshots invalidated -> standalone without borrowing stale/future pages
   return {
     sceneSummary: '',
     recentLines: [],
@@ -928,28 +962,57 @@ export function buildPostPageSnapshot(
 }
 
 export async function hashPrePageContext(preContext, seriesMemory) {
-  // Hash strictly pre-page chapter context + glossaryVersion + user-locked rules
-  // (never unlocked model-emitted discoveries, which mutate after every page and would break cache hits!)
+  // Hash effective pre-page prompt state deterministically (BUG-12):
+  // includes sceneSummary, recentLines, glossaryVersion, effectiveCharacters, effectiveRelationships (both AI-verified and locked), and lockedTerms,
+  // while sorting arrays and stripping timestamps/timeline-event metadata so identical prompt states always match cache!
+  const normalizeTextList = (list) =>
+    (Array.isArray(list) ? list : [])
+      .map((item) => (typeof item === 'string' ? item.trim() : typeof item?.value === 'string' ? item.value.trim() : ''))
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b));
+
+  const effectiveCharacters = (seriesMemory?.characters || [])
+    .filter((c) => c && c.id)
+    .map((c) => ({
+      id: String(c.id).trim(),
+      name: String(c.name || '').trim(),
+      aliases: normalizeTextList(c.aliases),
+      role: String(c.role || '').trim(),
+      facts: normalizeTextList(c.facts),
+      locked: Boolean(c.locked)
+    }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  const effectiveRelationships = (seriesMemory?.relationships || [])
+    .filter((r) => r && r.speakerId && r.listenerId)
+    .map((r) => ({
+      speakerId: String(r.speakerId).trim(),
+      listenerId: String(r.listenerId).trim(),
+      self: String(r.self || '').trim(),
+      other: String(r.other || '').trim(),
+      relationship: String(r.relationship || '').trim(),
+      locked: Boolean(r.locked)
+    }))
+    .sort((a, b) => `${a.speakerId}->${a.listenerId}`.localeCompare(`${b.speakerId}->${b.listenerId}`));
+
+  const lockedTerms = (seriesMemory?.terms || [])
+    .filter((t) => t?.locked)
+    .map((t) => ({ source: String(t.source || '').trim(), target: String(t.target || '').trim() }))
+    .sort((a, b) => `${a.source}=>${a.target}`.localeCompare(`${b.source}=>${b.target}`));
+
   return sha256Hex(
     stableStringify({
       sceneSummary: preContext?.sceneSummary || '',
-      recentLines: preContext?.recentLines || [],
+      recentLines: (preContext?.recentLines || []).map((l) => ({
+        speakerId: l?.speakerId || 'unknown',
+        listenerId: l?.listenerId || 'unknown',
+        translation: String(l?.translation || '').trim()
+      })),
       missingContext: Boolean(preContext?.missingContext),
       glossaryVersion: seriesMemory?.glossaryVersion || 1,
-      lockedCharacters: (seriesMemory?.characters || [])
-        .filter((c) => c.locked)
-        .map((c) => ({ id: c.id, name: c.name })),
-      lockedRelationships: (seriesMemory?.relationships || [])
-        .filter((r) => r.locked)
-        .map((r) => ({
-          speakerId: r.speakerId,
-          listenerId: r.listenerId,
-          self: r.self,
-          other: r.other
-        })),
-      lockedTerms: (seriesMemory?.terms || [])
-        .filter((t) => t.locked)
-        .map((t) => ({ source: t.source, target: t.target }))
+      effectiveCharacters,
+      effectiveRelationships,
+      lockedTerms
     })
   );
 }

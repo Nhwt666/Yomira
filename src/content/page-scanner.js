@@ -104,7 +104,7 @@
         const canvas = document.createElement('canvas');
         canvas.width = scaledW;
         canvas.height = scaledH;
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
         ctx.drawImage(el, 0, 0, natW, natH, 0, 0, scaledW, scaledH);
         const { base64, approxBytes } = canvasToJpegBase64(canvas, jpegQuality);
         canvas.width = 0;
@@ -174,7 +174,7 @@
         const canvas = document.createElement('canvas');
         canvas.width = sliceMeta.scaledWidth;
         canvas.height = sliceMeta.sliceHeight;
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
         const srcY = sliceMeta.offsetY / sliceMeta.scale;
         const srcH = sliceMeta.sliceHeight / sliceMeta.scale;
         ctx.drawImage(
@@ -382,7 +382,7 @@
       this.stopPickMode();
       const banner = document.createElement('div');
       banner.className = 'comiclens-picker-banner';
-      banner.textContent = 'ComicLens: Nhấp vào ảnh hoặc canvas truyện bị bỏ sót (nhấn Esc để hủy)';
+      banner.textContent = 'Yomira: Nhấp vào ảnh hoặc canvas truyện bị bỏ sót (nhấn Esc để hủy)';
       Object.assign(banner.style, {
         position: 'fixed',
         top: '12px',

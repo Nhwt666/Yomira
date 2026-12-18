@@ -614,6 +614,110 @@ async function defaultDecodeSliceToRgba(descriptor) {
 }
 
 /**
+ * Samples local pixels around `origBoxPx` from a pre-sliced Webtoon strip by decoding ONLY intersecting slice(s)
+ * one at a time and releasing bitmaps immediately, enabling BUG-09 texture filtering on preSliced strips (BUG-13).
+ */
+export async function samplePreSlicedRegionRgba({
+  origBoxPx,
+  padPx = 16,
+  preSlicedDescriptors,
+  origWidth,
+  origHeight,
+  decodeSliceRgba = defaultDecodeSliceToRgba
+}) {
+  if (!Array.isArray(origBoxPx) || origBoxPx.length !== 4) return null;
+  if (!Array.isArray(preSlicedDescriptors) || preSlicedDescriptors.length === 0) return null;
+
+  const safeOrigW = Math.max(1, Number(origWidth) || preSlicedDescriptors[0].origWidth || 1);
+  const safeOrigH = Math.max(1, Number(origHeight) || preSlicedDescriptors[0].origHeight || 1);
+  const pad = Math.max(0, Math.round(padPx));
+
+  const sx1 = Math.max(0, Math.floor(origBoxPx[1] - pad));
+  const sy1 = Math.max(0, Math.floor(origBoxPx[0] - pad));
+  const sx2 = Math.min(safeOrigW, Math.ceil(origBoxPx[3] + pad));
+  const sy2 = Math.min(safeOrigH, Math.ceil(origBoxPx[2] + pad));
+  const sw = sx2 - sx1;
+  const sh = sy2 - sy1;
+  if (sw < 8 || sh < 8) return null;
+
+  const maxDim = 320;
+  const outScale = Math.max(sw, sh) > maxDim ? maxDim / Math.max(sw, sh) : 1;
+  const outW = Math.max(8, Math.round(sw * outScale));
+  const outH = Math.max(8, Math.round(sh * outScale));
+  const outRgba = new Uint8ClampedArray(outW * outH * 4);
+  const filled = new Uint8Array(outW * outH);
+
+  // Rank intersecting slices by overlap coverage (single covering slice comes first!)
+  const intersecting = [];
+  for (const desc of preSlicedDescriptors) {
+    if (!desc || (!desc.base64 && !desc.rgba)) continue;
+    const sc = desc.scale || 1;
+    const top = desc.offsetY / sc;
+    const bot = (desc.offsetY + desc.sliceHeight) / sc;
+    const ov = Math.min(sy2, bot) - Math.max(sy1, top);
+    if (ov > 0) intersecting.push({ desc, top, bot, ov });
+  }
+  intersecting.sort((a, b) => b.ov - a.ov);
+  if (intersecting.length === 0) return null;
+
+  let filledCount = 0;
+  const totalPixels = outW * outH;
+
+  for (const item of intersecting) {
+    if (filledCount >= totalPixels) break;
+    const { desc, top, bot } = item;
+    let decoded = null;
+    try {
+      decoded = await decodeSliceRgba(desc);
+      if (!decoded || !decoded.rgba || !decoded.width || !decoded.height) continue;
+      const sliceSpanOrigY = Math.max(1, bot - top);
+
+      for (let oy = 0; oy < outH; oy++) {
+        const origY = sy1 + (oy + 0.5) / outScale;
+        if (origY < top || origY >= bot) continue;
+        const srcY = Math.max(
+          0,
+          Math.min(decoded.height - 1, Math.floor(((origY - top) / sliceSpanOrigY) * decoded.height))
+        );
+
+        for (let ox = 0; ox < outW; ox++) {
+          const idx = oy * outW + ox;
+          if (filled[idx]) continue;
+          const origX = sx1 + (ox + 0.5) / outScale;
+          const srcX = Math.max(
+            0,
+            Math.min(decoded.width - 1, Math.floor((origX / safeOrigW) * decoded.width))
+          );
+          const sOff = (srcY * decoded.width + srcX) * 4;
+          const dOff = idx * 4;
+          outRgba[dOff] = decoded.rgba[sOff];
+          outRgba[dOff + 1] = decoded.rgba[sOff + 1];
+          outRgba[dOff + 2] = decoded.rgba[sOff + 2];
+          outRgba[dOff + 3] = decoded.rgba[sOff + 3];
+          filled[idx] = 1;
+          filledCount++;
+        }
+      }
+    } finally {
+      try {
+        decoded?.dispose?.();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  if (filledCount === 0) return null;
+  const localBoxPx = [
+    (origBoxPx[0] - sy1) * outScale,
+    (origBoxPx[1] - sx1) * outScale,
+    (origBoxPx[2] - sy1) * outScale,
+    (origBoxPx[3] - sx1) * outScale
+  ];
+  return { rgba: outRgba, width: outW, height: outH, localBoxPx };
+}
+
+/**
  * Samples background & refines boxes for pre-sliced Webtoon strips by decoding ONE source slice at a time
  * and releasing its ImageBitmap immediately — eliminating blind PRESLICED_CALLOUT fallback without
  * reconstructing a giant full-strip canvas in RAM.

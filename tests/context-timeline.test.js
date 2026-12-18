@@ -27,6 +27,9 @@ import {
   resolvePrePageTimelineState,
   resolveBeforeBubbleTimelineState,
   resolvePostPageTimelineState,
+  resolvePrePageContext,
+  commitPageSnapshotToChapter,
+  hashPrePageContext,
   invalidateTimelineFrom,
   mergeSeriesMemory,
   applyUserGlossaryEdit,
@@ -1131,4 +1134,270 @@ test('BUG-05: invalidateSeriesTimelineFrom marks downstream RelationEvents & Cha
   assert.equal(storedCh5.snapshotsByPage[1].needsReview, true);
   assert.equal(storedCh5.snapshotsByPage[1].invalidated, true);
   assert.equal((await getSeriesMemory(seriesId)).timelineVersion, 2);
+});
+
+// --- 6. Stabilization Regression Tests (BUG-10, BUG-11, BUG-12) ---
+
+test('BUG-10: resolvePrePageContext NEVER reuses needsReview or invalidated snapshots (same chapter & next chapter)', () => {
+  // 1) Same chapter: page 0 valid ("Anh trai"), page 1 stale/needsReview ("stale"), page 2 requests pre-context
+  let ch1 = createEmptyChapterState('site/bug10', 'ch-1', 1);
+  ch1.snapshotsByPage[0] = {
+    sceneSummary: 'A là anh trai B (hợp lệ trang 0).',
+    recentLines: [{ speakerId: 'A', listenerId: 'B', translation: 'Anh đây.' }],
+    missingContext: false,
+    needsReview: false,
+    postContextHash: 'h0_new'
+  };
+  ch1.snapshotsByPage[1] = {
+    sceneSummary: 'stale',
+    recentLines: [{ speakerId: 'A', listenerId: 'B', translation: 'stale tớ-cậu' }],
+    missingContext: false,
+    needsReview: true
+  };
+  ch1.lastMainPageIndex = 1;
+
+  const pre2 = resolvePrePageContext({ chapterState: ch1, pageIndex: 2 });
+  assert.equal(pre2.sceneSummary.includes('stale'), false, 'Same-chapter MUST skip needsReview snapshot');
+  assert.equal(pre2.sceneSummary, 'A là anh trai B (hợp lệ trang 0).');
+  assert.equal(pre2.missingContext, true, 'Must flag gap when immediate previous page was invalidated/stale');
+
+  // If page 0 is ALSO invalidated -> must return empty + missingContext=true
+  ch1.snapshotsByPage[0].invalidated = true;
+  const pre2AllInvalid = resolvePrePageContext({ chapterState: ch1, pageIndex: 2 });
+  assert.equal(pre2AllInvalid.sceneSummary, '');
+  assert.equal(pre2AllInvalid.recentLines.length, 0);
+  assert.equal(pre2AllInvalid.missingContext, true);
+
+  // 2) Cross chapter: prevChapter lastMainPageIndex is stale -> walks back to nearest valid or empties cleanly
+  const prevCh = createEmptyChapterState('site/bug10', 'ch-1', 1);
+  prevCh.snapshotsByPage[0] = { sceneSummary: 'Ch1 p0 hợp lệ.', recentLines: [], needsReview: false };
+  prevCh.snapshotsByPage[1] = { sceneSummary: 'stale', recentLines: [], needsReview: true };
+  prevCh.lastMainPageIndex = 1;
+  const ch2 = createEmptyChapterState('site/bug10', 'ch-2', 2);
+
+  const nextPreFallback = resolvePrePageContext({ chapterState: ch2, pageIndex: 0, prevChapterState: prevCh });
+  assert.equal(nextPreFallback.sceneSummary.includes('stale'), false, 'Next chapter MUST NOT inherit stale summary');
+  assert.equal(nextPreFallback.sceneSummary, 'Ch1 p0 hợp lệ.');
+  assert.equal(nextPreFallback.missingContext, true);
+
+  // If even p0 in prevCh is invalidated/needsReview -> next chapter gets empty summary, never 'stale'
+  prevCh.snapshotsByPage[0].invalidated = true;
+  const nextPreCleanEmpty = resolvePrePageContext({ chapterState: ch2, pageIndex: 0, prevChapterState: prevCh });
+  assert.equal(nextPreCleanEmpty.sceneSummary, '');
+  assert.equal(nextPreCleanEmpty.missingContext, true);
+});
+
+test('BUG-11: Retranslating a page (replacePageAt) invalidates stale events of THAT page while keeping other pages and user locks intact', async () => {
+  const mockIdb = createMockIndexedDB();
+  globalThis.indexedDB = mockIdb;
+  resetDBConnection();
+
+  const seriesId = 'site/bug11';
+  let seed = applyUserGlossaryEdit(createEmptySeriesMemory(seriesId), {
+    characters: [
+      { id: 'A', name: 'An', aliases: [], locked: false },
+      { id: 'B', name: 'Bình', aliases: [], locked: false },
+      { id: 'C', name: 'Chi', aliases: [], locked: false },
+      { id: 'D', name: 'Dũng', aliases: [], locked: false },
+      { id: 'E', name: 'Em', aliases: [], locked: true },
+      { id: 'F', name: 'Phúc', aliases: [], locked: true }
+    ],
+    relationships: [
+      { speakerId: 'E', listenerId: 'F', self: 'huynh', other: 'muội', relationship: 'sư huynh muội', locked: true }
+    ]
+  });
+  await saveSeriesMemory(seed);
+
+  // Commit Ch 1 p0: verified A->B (tớ/cậu) from independent earlier page
+  await putJob({ jobId: 'j_ch1_p0', seriesId, status: 'running', configVersion: 1 });
+  const c1 = await commitTranslationCompletion({
+    jobId: 'j_ch1_p0',
+    expectedDataEpoch: 1,
+    expectedConfigVersion: 1,
+    seriesId,
+    timelinePoint: { seriesId, chapterOrder: 1, pageIndex: 0 },
+    seriesMemoryUpdate: {
+      characters: [],
+      relationships: [{ speakerId: 'A', listenerId: 'B', self: 'tớ', other: 'cậu', relationship: 'bạn' }]
+    },
+    relationEvents: [
+      createRelationEvent({
+        seriesId,
+        chapterOrder: 1,
+        pageIndex: 0,
+        bubbleOrder: 1,
+        speakerId: 'A',
+        listenerId: 'B',
+        self: 'tớ',
+        other: 'cậu',
+        relationship: 'bạn'
+      })
+    ]
+  });
+  assert.equal(c1.committed, true);
+
+  // Commit Ch 3 p1: AI mistakenly classifies A->B (anh/em) AND hallucinated C->D (anh/em)
+  await putJob({ jobId: 'j_ch3_p1_v1', seriesId, status: 'running', configVersion: 1 });
+  const c2 = await commitTranslationCompletion({
+    jobId: 'j_ch3_p1_v1',
+    expectedDataEpoch: 1,
+    expectedConfigVersion: 1,
+    seriesId,
+    timelinePoint: { seriesId, chapterOrder: 3, pageIndex: 1 },
+    seriesMemoryUpdate: {
+      characters: [],
+      relationships: [
+        { speakerId: 'A', listenerId: 'B', self: 'anh', other: 'em', relationship: 'người yêu' },
+        { speakerId: 'C', listenerId: 'D', self: 'anh', other: 'em', relationship: 'người yêu' }
+      ]
+    },
+    relationEvents: [
+      createRelationEvent({
+        seriesId,
+        chapterOrder: 3,
+        pageIndex: 1,
+        bubbleOrder: 1,
+        speakerId: 'A',
+        listenerId: 'B',
+        self: 'anh',
+        other: 'em',
+        relationship: 'người yêu'
+      }),
+      createRelationEvent({
+        seriesId,
+        chapterOrder: 3,
+        pageIndex: 1,
+        bubbleOrder: 2,
+        speakerId: 'C',
+        listenerId: 'D',
+        self: 'anh',
+        other: 'em',
+        relationship: 'người yêu'
+      })
+    ]
+  });
+  assert.equal(c2.committed, true);
+
+  // Retranslate Ch 3 p1: AI now finds insufficient evidence -> emits NO relationships!
+  await putJob({ jobId: 'j_ch3_p1_v2', seriesId, status: 'running', configVersion: 1 });
+  const c3 = await commitTranslationCompletion({
+    jobId: 'j_ch3_p1_v2',
+    expectedDataEpoch: 1,
+    expectedConfigVersion: 1,
+    seriesId,
+    timelinePoint: { seriesId, chapterOrder: 3, pageIndex: 1 },
+    replacePageAt: { chapterOrder: 3, pageIndex: 1 },
+    seriesMemoryUpdate: { characters: [], relationships: [] },
+    relationEvents: []
+  });
+  assert.equal(c3.committed, true);
+
+  const eventsAfter = await listRelationEventsForSeries(seriesId);
+  const activeEvents = eventsAfter.filter((e) => e.status === 'verified' && e.effective !== false);
+  const ch3Invalid = eventsAfter.filter((e) => e.chapterOrder === 3 && e.pageIndex === 1 && e.status === 'invalidated');
+  assert.equal(ch3Invalid.length, 2, 'Both prior Ch 3 p1 wrong events MUST be invalidated');
+  assert.equal(activeEvents.length, 1, 'Only Ch 1 p0 event remains verified');
+  assert.equal(activeEvents[0].self, 'tớ');
+
+  const memAfter = await getSeriesMemory(seriesId);
+  const ab = memAfter.relationships.find((r) => r.speakerId === 'A' && r.listenerId === 'B');
+  const cd = memAfter.relationships.find((r) => r.speakerId === 'C' && r.listenerId === 'D');
+  const ef = memAfter.relationships.find((r) => r.speakerId === 'E' && r.listenerId === 'F');
+  assert.deepEqual({ self: ab?.self, other: ab?.other }, { self: 'tớ', other: 'cậu' }, 'A->B MUST revert to Ch 1 p0 tớ/cậu');
+  assert.equal(cd, undefined, 'Replaced wrong C->D relationship MUST be completely removed');
+  assert.deepEqual({ self: ef?.self, other: ef?.other, locked: ef?.locked }, { self: 'huynh', other: 'muội', locked: true }, 'User lock preserved');
+});
+
+test('BUG-12: hashPrePageContext reflects verified AI relationship/character changes deterministically without timestamp sensitivity', async () => {
+  const pre = {
+    sceneSummary: 'A và B nói chuyện.',
+    recentLines: [{ speakerId: 'A', listenerId: 'B', translation: 'Chào.' }],
+    missingContext: false
+  };
+
+  const baseMem = {
+    ...createEmptySeriesMemory('site/bug12'),
+    characters: [
+      { id: 'A', name: 'An', aliases: ['An (bí danh)'], locked: false, updatedAt: 111 },
+      { id: 'B', name: 'Bình', aliases: [], locked: false, updatedAt: 222 }
+    ],
+    relationships: []
+  };
+
+  const memWithAiRel = {
+    ...baseMem,
+    relationships: [
+      {
+        speakerId: 'A',
+        listenerId: 'B',
+        self: 'anh',
+        other: 'em',
+        relationship: 'người yêu',
+        locked: false,
+        chapterOrder: 2,
+        pageIndex: 1,
+        bubbleOrder: 3,
+        eventId: 'ev_1'
+      }
+    ]
+  };
+
+  const memWithChangedAiRel = {
+    ...baseMem,
+    relationships: [
+      {
+        speakerId: 'A',
+        listenerId: 'B',
+        self: 'tớ',
+        other: 'cậu',
+        relationship: 'bạn',
+        locked: false,
+        chapterOrder: 5,
+        pageIndex: 0,
+        bubbleOrder: 1,
+        eventId: 'ev_999'
+      }
+    ]
+  };
+
+  const memWithChangedCharName = {
+    ...memWithAiRel,
+    characters: [
+      { id: 'B', name: 'Bình', aliases: [], locked: false, updatedAt: 999 },
+      { id: 'A', name: 'An (Thân phận mới)', aliases: ['An (bí danh)'], locked: false, updatedAt: 888 }
+    ]
+  };
+
+  const memSameDifferentOrderAndTimestamps = {
+    ...memWithAiRel,
+    characters: [
+      { id: 'B', name: 'Bình', aliases: [], locked: false, updatedAt: 99999 },
+      { id: 'A', name: 'An', aliases: ['An (bí danh)'], locked: false, updatedAt: 88888 }
+    ],
+    relationships: [
+      {
+        speakerId: 'A',
+        listenerId: 'B',
+        self: 'anh',
+        other: 'em',
+        relationship: 'người yêu',
+        locked: false,
+        chapterOrder: 99,
+        pageIndex: 42,
+        bubbleOrder: 7,
+        eventId: 'completely_different_event_id'
+      }
+    ]
+  };
+
+  const hNoRel = await hashPrePageContext(pre, baseMem);
+  const hWithAiRel = await hashPrePageContext(pre, memWithAiRel);
+  const hChangedRel = await hashPrePageContext(pre, memWithChangedAiRel);
+  const hChangedChar = await hashPrePageContext(pre, memWithChangedCharName);
+  const hReordered = await hashPrePageContext(pre, memSameDifferentOrderAndTimestamps);
+
+  assert.notEqual(hNoRel, hWithAiRel, 'Adding AI relationship MUST change contextHash');
+  assert.notEqual(hWithAiRel, hChangedRel, 'Changing AI relationship pronouns MUST change contextHash');
+  assert.notEqual(hWithAiRel, hChangedChar, 'Changing effective character identity MUST change contextHash');
+  assert.equal(hWithAiRel, hReordered, 'Identical logical prompt state with different array order/timestamps MUST hash identically');
 });

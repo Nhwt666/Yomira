@@ -5,13 +5,15 @@
   const STYLE_OPTIONS = [
     ['auto', 'Tự động'],
     ['slice_of_life', 'Đời thường / Học đường'],
+    ['romance', 'Tình cảm / Lãng mạn'],
     ['wuxia', 'Kiếm hiệp / Tu tiên'],
+    ['historical', 'Cổ đại'],
     ['comedy', 'Hài hước'],
     ['mystery', 'Trinh thám / Kinh dị']
   ];
 
   const TOOLBAR_CSS = `
-    :host { all: initial; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+    :host { all: initial; font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; }
     * { box-sizing: border-box; }
     .cl-shell {
       position: fixed;
@@ -24,20 +26,20 @@
       display: flex;
       flex-direction: column;
       align-items: flex-end;
-      gap: 6px;
+      gap: 8px;
     }
     .cl-bar {
-      background: rgba(15, 23, 42, 0.95);
-      border: 1px solid rgba(56, 189, 248, 0.55);
-      border-radius: 12px;
-      padding: 8px 10px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-      width: 340px;
+      background: rgba(9, 14, 28, 0.90);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 16px;
+      padding: 10px 11px;
+      box-shadow: 0 16px 40px rgba(2, 6, 23, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      width: 274px;
       max-width: calc(100vw - 24px);
       display: flex;
       flex-direction: column;
-      gap: 7px;
-      backdrop-filter: blur(8px);
+      gap: 8px;
+      backdrop-filter: blur(16px);
     }
     .cl-header {
       display: flex;
@@ -45,79 +47,154 @@
       justify-content: space-between;
       cursor: grab;
       user-select: none;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
-      padding-bottom: 5px;
+      padding-bottom: 2px;
     }
-    .cl-title { font-weight: 700; color: #38bdf8; display: flex; align-items: center; gap: 6px; }
-    .cl-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    .cl-title {
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: -0.01em;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .cl-brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+      display: inline-block;
+    }
+    .cl-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     button, select, input {
       font: inherit;
-      color: #f8fafc;
-      background: #1e293b;
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      border-radius: 6px;
-      padding: 4px 8px;
+      color: #e2e8f0;
+      background: rgba(30, 41, 59, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 9px;
+      padding: 6px 9px;
       outline: none;
     }
-    button { cursor: pointer; font-weight: 600; transition: background 0.12s, border-color 0.12s; }
-    button:hover { background: #334155; border-color: #38bdf8; }
-    button.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
-    button.primary:hover { background: #0369a1; }
-    button.active { background: #0369a1; border-color: #38bdf8; color: #e0f2fe; }
-    button.warn { background: #991b1b; border-color: #f87171; }
-    button.icon-btn { padding: 2px 6px; font-size: 11px; }
-    select { flex: 1; min-width: 100px; }
-    .cl-seg { display: flex; width: 100%; gap: 4px; }
-    .cl-seg button { flex: 1; text-align: center; }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 11.5px;
+      transition: background 0.14s, border-color 0.14s, transform 0.1s;
+    }
+    button:hover { background: rgba(51, 65, 85, 0.9); border-color: rgba(56, 189, 248, 0.55); }
+    button.primary {
+      background: linear-gradient(135deg, #0ea5e9, #4f46e5);
+      border-color: rgba(125, 211, 252, 0.5);
+      color: #ffffff;
+      padding: 7px 12px;
+      font-size: 12px;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.28);
+    }
+    button.primary:hover { filter: brightness(1.08); }
+    button.active {
+      background: rgba(14, 165, 233, 0.22);
+      border-color: rgba(56, 189, 248, 0.65);
+      color: #bae6fd;
+    }
+    button.warn { background: rgba(153, 27, 27, 0.85); border-color: #f87171; color: #fecaca; }
+    button.icon-btn {
+      padding: 4px 7px;
+      font-size: 11px;
+      background: rgba(30, 41, 59, 0.55);
+      color: #cbd5e1;
+      border-radius: 8px;
+    }
+    select { flex: 1; min-width: 96px; padding: 5px 8px; font-size: 11.5px; }
+    .cl-seg {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      width: 100%;
+      gap: 3px;
+      padding: 3px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 11px;
+    }
+    .cl-seg button {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 5px 6px;
+      font-size: 11.5px;
+      color: #94a3b8;
+    }
+    .cl-seg button:hover { color: #e2e8f0; background: rgba(51, 65, 85, 0.45); border-color: transparent; }
+    .cl-seg button.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #e0f2fe;
+    }
+    .cl-options {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .cl-options.open { display: flex; }
+    .cl-options .cl-row button { flex: 1; text-align: center; padding: 5px 6px; }
     .cl-status {
       font-size: 11px;
-      color: #cbd5e1;
-      background: rgba(30, 41, 59, 0.8);
-      border-radius: 6px;
+      color: #94a3b8;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      border-radius: 9px;
       padding: 5px 8px;
       display: flex;
       flex-direction: column;
       gap: 2px;
     }
-    .cl-status.error { color: #fecaca; border: 1px solid rgba(248, 113, 113, 0.5); }
-    .cl-meta { font-size: 10px; color: #94a3b8; display: flex; justify-content: space-between; }
+    .cl-status-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .cl-status-msg { color: #cbd5e1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .cl-status.error { color: #fecaca; border-color: rgba(248, 113, 113, 0.45); background: rgba(127, 29, 29, 0.25); }
+    .cl-status.error .cl-status-msg { color: #fecaca; }
+    .cl-meta { font-size: 10px; color: #64748b; display: flex; justify-content: space-between; }
     .cl-drawer {
-      background: rgba(15, 23, 42, 0.97);
-      border: 1px solid rgba(56, 189, 248, 0.5);
-      border-radius: 12px;
+      background: rgba(9, 14, 28, 0.96);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      border-radius: 14px;
       padding: 10px;
-      width: 340px;
+      width: 274px;
       max-width: calc(100vw - 24px);
       max-height: 52vh;
       overflow-y: auto;
       display: none;
       flex-direction: column;
       gap: 8px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(14px);
     }
     .cl-drawer.open { display: flex; }
-    .cl-sec-title { font-weight: 700; color: #7dd3fc; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .cl-sec-title { font-weight: 700; color: #7dd3fc; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; }
     .cl-item {
       display: grid;
       gap: 4px;
-      background: rgba(30, 41, 59, 0.7);
+      background: rgba(30, 41, 59, 0.65);
       padding: 6px;
-      border-radius: 6px;
-      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.16);
     }
     .cl-item-row { display: flex; gap: 4px; align-items: center; }
-    .cl-item input { width: 100%; padding: 3px 6px; font-size: 11px; }
+    .cl-item input { width: 100%; padding: 4px 6px; font-size: 11px; }
     .cl-lock-label { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; white-space: nowrap; cursor: pointer; }
     .cl-collapsed-pill {
       display: none;
-      background: #0f172a;
-      border: 1px solid #38bdf8;
-      color: #38bdf8;
+      background: rgba(9, 14, 28, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      color: #e0f2fe;
       border-radius: 999px;
-      padding: 7px 12px;
+      padding: 7px 14px;
       font-weight: 700;
+      font-size: 12px;
       cursor: pointer;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 8px 24px rgba(2, 6, 23, 0.55);
     }
     .cl-shell.collapsed .cl-bar, .cl-shell.collapsed .cl-drawer { display: none; }
     .cl-shell.collapsed .cl-collapsed-pill { display: inline-flex; align-items: center; gap: 6px; }
@@ -133,9 +210,9 @@
     }
     .cl-modal-backdrop.open { display: flex; }
     .cl-modal {
-      background: #0f172a;
-      border: 1px solid #38bdf8;
-      border-radius: 12px;
+      background: #0b1120;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 14px;
       padding: 16px;
       max-width: 420px;
       width: 100%;
@@ -143,6 +220,7 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.6);
     }
     .cl-modal h3 { margin: 0; font-size: 15px; color: #38bdf8; }
     .cl-modal p, .cl-modal li { margin: 0; font-size: 12px; color: #cbd5e1; }
@@ -198,11 +276,13 @@
       this.pillBtn = document.createElement('button');
       this.pillBtn.type = 'button';
       this.pillBtn.className = 'cl-collapsed-pill';
-      this.pillBtn.textContent = 'ComicLens AI';
+      const pillDot = document.createElement('span');
+      pillDot.className = 'cl-brand-dot';
+      this.pillBtn.append(pillDot, document.createTextNode('Yomira'));
       this.pillBtn.addEventListener('click', () => this.shell.classList.remove('collapsed'));
       this.shell.appendChild(this.pillBtn);
 
-      // Main bar
+      // Main bar (minimal & clean: header + primary translate + 3-way mode switcher + status + collapsible options)
       const bar = document.createElement('div');
       bar.className = 'cl-bar';
 
@@ -210,40 +290,70 @@
       header.className = 'cl-header';
       const title = document.createElement('span');
       title.className = 'cl-title';
-      title.textContent = 'ComicLens AI';
+      const titleDot = document.createElement('span');
+      titleDot.className = 'cl-brand-dot';
+      title.append(titleDot, document.createTextNode('Yomira'));
 
       const headerBtns = document.createElement('div');
       headerBtns.className = 'cl-row';
-      this.btnGlossary = this._btn('Glossary', 'icon-btn', () => this._toggleDrawer());
+      this.btnOptions = this._btn('⚙', 'icon-btn', () => this._toggleOptions());
+      this.btnOptions.title = 'Tùy chọn & Glossary';
       const btnMin = this._btn('—', 'icon-btn', () => this.shell.classList.add('collapsed'));
       btnMin.title = 'Thu gọn thanh điều khiển';
-      headerBtns.append(this.btnGlossary, btnMin);
+      headerBtns.append(this.btnOptions, btnMin);
       header.append(title, headerBtns);
       this._enableDrag(header);
 
-      // Row 1: Primary actions
+      // Row 1: Primary CTA + compact retranslate icon
       const rowActions = document.createElement('div');
       rowActions.className = 'cl-row';
       this.btnTranslate = this._btn('Dịch trang', 'primary', () => this.cb.onTranslateCurrent?.(false));
+      this.btnTranslate.style.flex = '1';
       this.btnRetranslate = this._btn('↻ Dịch lại', '', () => this.cb.onTranslateCurrent?.(true));
+      this.btnRetranslate.title = 'Dịch lại trang hiện tại';
+      this.btnRetranslate.style.padding = '7px 10px';
+      rowActions.append(this.btnTranslate, this.btnRetranslate);
+
+      // Row 2: Clean 3-way mode switcher pill
+      const rowMode = document.createElement('div');
+      rowMode.className = 'cl-seg';
+      this.modeBtns = {
+        original: this._btn('Bản gốc', '', () => this.cb.onModeChange?.('original')),
+        callout: this._btn('Callout', '', () => this.cb.onModeChange?.('callout')),
+        mask: this._btn('Đè chữ', '', () => this.cb.onModeChange?.('mask'))
+      };
+      rowMode.append(this.modeBtns.original, this.modeBtns.callout, this.modeBtns.mask);
+
+      // Status strip
+      this.statusBox = document.createElement('div');
+      this.statusBox.className = 'cl-status';
+      const statusTop = document.createElement('div');
+      statusTop.className = 'cl-status-top';
+      this.statusLine = document.createElement('span');
+      this.statusLine.className = 'cl-status-msg';
+      this.metaLeft = document.createElement('span');
+      this.metaLeft.style.flexShrink = '0';
+      this.metaLeft.style.fontSize = '10.5px';
+      this.metaLeft.style.color = '#7dd3fc';
+      statusTop.append(this.statusLine, this.metaLeft);
+      this.statusBox.append(statusTop);
+
+      // Collapsible Options Panel (hidden by default so main UI stays uncluttered)
+      this.optionsPanel = document.createElement('div');
+      this.optionsPanel.className = 'cl-options';
+
+      const rowTools = document.createElement('div');
+      rowTools.className = 'cl-row';
       this.btnPause = this._btn('Tạm dừng', '', () => {
         if (this.state.paused) this.cb.onResume?.();
         else this.cb.onPause?.();
       });
       this.btnPick = this._btn('Chọn ảnh', '', () => this.cb.onStartPick?.());
-      rowActions.append(this.btnTranslate, this.btnRetranslate, this.btnPause, this.btnPick);
+      this.btnCapture = this._btn('Chụp vùng', '', () => this.cb.onCaptureVisible?.());
+      this.btnCapture.title = 'Chụp vùng đang nhìn thấy';
+      this.btnGlossary = this._btn('Glossary', '', () => this._toggleDrawer());
+      rowTools.append(this.btnPause, this.btnPick, this.btnCapture, this.btnGlossary);
 
-      // Row 2: Mode switcher
-      const rowMode = document.createElement('div');
-      rowMode.className = 'cl-seg';
-      this.modeBtns = {
-        original: this._btn('Bản gốc', '', () => this.cb.onModeChange?.('original')),
-        callout: this._btn('Callout (1)', '', () => this.cb.onModeChange?.('callout')),
-        mask: this._btn('Đè chữ (2)', '', () => this.cb.onModeChange?.('mask'))
-      };
-      rowMode.append(this.modeBtns.original, this.modeBtns.callout, this.modeBtns.mask);
-
-      // Row 3: Direction & Style selectors
       const rowSelectors = document.createElement('div');
       rowSelectors.className = 'cl-row';
       this.selDirection = document.createElement('select');
@@ -269,33 +379,27 @@
       this.selStyle.addEventListener('change', () => this.cb.onStyleChange?.(this.selStyle.value));
       rowSelectors.append(this.selDirection, this.selStyle);
 
-      // Row 4: Feature toggles & manual capture
       const rowToggles = document.createElement('div');
       rowToggles.className = 'cl-row';
       this.btnSfx = this._btn('SFX: Bật', 'active', () => this.cb.onToggleSfx?.(!this.state.showSfx));
       this.btnAutoScroll = this._btn('Cuộn dịch: Tắt', '', () =>
         this.cb.onToggleAutoScroll?.(!this.state.autoScroll)
       );
-      this.btnCapture = this._btn('📷 Chụp vùng', '', () => this.cb.onCaptureVisible?.());
-      rowToggles.append(this.btnSfx, this.btnAutoScroll, this.btnCapture);
+      rowToggles.append(this.btnSfx, this.btnAutoScroll);
 
-      // Status area
-      this.statusBox = document.createElement('div');
-      this.statusBox.className = 'cl-status';
-      this.statusLine = document.createElement('div');
       this.metaLine = document.createElement('div');
       this.metaLine.className = 'cl-meta';
-      this.metaLeft = document.createElement('span');
       this.metaRight = document.createElement('span');
-      this.metaLine.append(this.metaLeft, this.metaRight);
-      this.statusBox.append(this.statusLine, this.metaLine);
+      this.metaLine.append(this.metaRight);
+
+      this.optionsPanel.append(rowTools, rowSelectors, rowToggles, this.metaLine);
 
       // Glossary & Scope Drawer (opens ABOVE the bottom-anchored bar)
       this.drawer = document.createElement('div');
       this.drawer.className = 'cl-drawer';
       this.shell.appendChild(this.drawer);
 
-      bar.append(header, rowActions, rowMode, rowSelectors, rowToggles, this.statusBox);
+      bar.append(header, rowActions, rowMode, this.statusBox, this.optionsPanel);
       this.shell.appendChild(bar);
 
       // Consent Modal (First translation)
@@ -458,6 +562,7 @@
       this.btnPause.classList.toggle('warn', this.state.paused);
 
       this.statusLine.textContent = this.state.statusText;
+      this.statusLine.title = this.state.statusText;
       this.statusBox.classList.toggle('error', Boolean(this.state.isError));
 
       const sliceInfo = this.state.estimatedSlices > 1 ? ` · ~${this.state.estimatedSlices} lát` : '';
@@ -466,6 +571,16 @@
 
       if (refreshDrawer && this.drawer.classList.contains('open')) {
         this._renderGlossaryDrawer();
+      }
+    }
+
+    _toggleOptions() {
+      const opening = !this.optionsPanel.classList.contains('open');
+      this.optionsPanel.classList.toggle('open', opening);
+      this.btnOptions.classList.toggle('active', opening);
+      if (!opening) {
+        this.drawer.classList.remove('open');
+        this.btnGlossary.classList.remove('active');
       }
     }
 

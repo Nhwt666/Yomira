@@ -1,8 +1,8 @@
 :root {
   color-scheme: dark;
-  --bg: #0b1120;
-  --card: #131c31;
-  --border: rgba(148, 163, 184, 0.25);
+  --bg: #080d1a;
+  --card: rgba(17, 24, 39, 0.88);
+  --border: rgba(148, 163, 184, 0.2);
   --accent: #38bdf8;
   --accent-strong: #0284c7;
   --text: #f8fafc;
@@ -14,12 +14,12 @@
 
 body {
   margin: 0;
-  width: 390px;
+  width: 380px;
   max-height: 580px;
   overflow-y: auto;
-  background: var(--bg);
+  background: radial-gradient(circle at top right, rgba(56, 189, 248, 0.08), transparent 55%), var(--bg);
   color: var(--text);
-  font: 12.5px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font: 12.5px/1.45 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 .top-bar {
@@ -29,22 +29,27 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px;
-  background: rgba(11, 17, 32, 0.96);
+  padding: 11px 13px;
+  background: rgba(8, 13, 26, 0.92);
   border-bottom: 1px solid var(--border);
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(12px);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
+}
+
+.brand img {
+  border-radius: 7px;
 }
 
 .brand h1 {
   margin: 0;
-  font-size: 14px;
-  color: var(--accent);
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  color: #f8fafc;
 }
 
 .subtitle {
@@ -54,17 +59,17 @@ body {
 }
 
 .container {
-  padding: 10px 12px 14px;
+  padding: 11px 13px 15px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
 }
 
 .card {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px;
+  border-radius: 12px;
+  padding: 11px 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -140,14 +145,15 @@ input:focus, select:focus {
 }
 
 .btn {
-  background: #1e293b;
+  background: rgba(30, 41, 59, 0.85);
   color: var(--text);
-  border: 1px solid rgba(148, 163, 184, 0.38);
-  border-radius: 6px;
-  padding: 6px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 9px;
+  padding: 7px 11px;
   font: 600 12px/1.2 inherit;
   cursor: pointer;
   white-space: nowrap;
+  transition: filter 0.14s, background 0.14s, border-color 0.14s;
 }
 
 .btn:hover {
@@ -156,13 +162,14 @@ input:focus, select:focus {
 }
 
 .btn.primary {
-  background: var(--accent-strong);
-  border-color: var(--accent);
+  background: linear-gradient(135deg, #0ea5e9, #4f46e5);
+  border-color: rgba(125, 211, 252, 0.5);
   color: #fff;
+  box-shadow: 0 4px 14px rgba(14, 165, 233, 0.25);
 }
 
 .btn.primary:hover {
-  background: #0369a1;
+  filter: brightness(1.08);
 }
 
 .btn.warn {

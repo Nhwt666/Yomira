@@ -72,7 +72,7 @@ async function cmdInstall(args) {
   const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8'));
   const version = manifest.version || '1.0.0';
 
-  console.log(`\n=== ComicLens AI v${version} — Trình cài đặt một lệnh ===`);
+  console.log(`\n=== Yomira (ComicLens AI) v${version} — Trình cài đặt một lệnh ===`);
   console.log(`• Thư mục extension: ${targetDir}`);
   console.log(`• Chế độ mặc định:   ⭐ Auto (Free Guest Cloudflare: Gemma 4 26B + Qwen 3.8 27B fallback)`);
 
@@ -114,13 +114,13 @@ async function cmdInstall(args) {
   console.log('  1. Bật công tắc "Developer mode" (Chế độ nhà phát triển) ở góc trên.');
   console.log('  2. Bấm "Load unpacked" (Tải tiện ích đã giải nén) và dán đường dẫn:');
   console.log(`     ${targetDir}`);
-  console.log('  3. Mở Popup ComicLens AI → bấm "Đồng ý & bật Free Guest" → mở truyện và dịch ngay!\n');
+  console.log('  3. Mở Popup Yomira → bấm "Đồng ý & bật Free Guest" → mở truyện và dịch ngay!\n');
   return { ok: true, targetDir, version, browser: chosen?.id || null };
 }
 
 async function cmdDoctor() {
   const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8'));
-  console.log(`\n=== ComicLens AI Doctor (v${manifest.version}) ===`);
+  console.log(`\n=== Yomira CLI Doctor (v${manifest.version}) ===`);
   const health = await probeEndpoint(`${DEFAULT_GUEST_GATEWAY_URL}/v1/health`, 6000);
   const models = await probeEndpoint(`${DEFAULT_GUEST_GATEWAY_URL}/v1/models`, 6000);
   console.log(
@@ -139,7 +139,7 @@ async function cmdDoctor() {
 }
 
 function cmdProviders() {
-  console.log('\nComicLens AI — Hệ sinh thái Provider (Open Source)');
+  console.log('\nYomira — Hệ sinh thái Provider (Open Source)');
   const groups = [
     ['🟢 Free Providers', 'free'],
     ['🔵 Free Login', 'free_login'],
@@ -174,7 +174,7 @@ async function cmdUpdate(args) {
 }
 
 function printHelp() {
-  console.log(`ComicLens AI CLI — Dịch truyện tranh Open Source (Cài 1 lệnh, dùng ngay)
+  console.log(`Yomira CLI (comiclens) — Dịch truyện tranh Open Source (Cài 1 lệnh, dùng ngay)
 
 Cách dùng:
   comiclens install [--dir <path>] [--browser chrome|edge|brave] [--no-open] [--dry-run]
