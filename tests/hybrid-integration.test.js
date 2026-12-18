@@ -1891,3 +1891,247 @@ test('BUG-13 Queue E2E: preSliced strip applies texture filter and suppresses st
   assert.equal(done.pageStatus, 'DONE');
   assert.equal(done.result.bubbles.length, 1);
 });
+
+test('BUG-15 & BUG-16: Identical retranslate keeps downstream events verified, changed pair invalidates only that pair, and cache hit restores missing events', async () => {
+  let scenarioPhase = 'initial';
+  let apiCalls = 0;
+
+  setupEnv({
+    fetchImpl: async () => {
+      apiCalls++;
+      if (scenarioPhase === 'changed_p0' && apiCalls === 4) {
+        return makeGeminiResponse({
+          bubbles: [
+            {
+              order: 1,
+              type: 'speech',
+              original: 'A0',
+              translation: 'Tôi sẽ đi trước, cô ở lại nhé.',
+              speakerId: 'c01',
+              listenerId: 'c02',
+              bubble_box: [80, 60, 220, 320],
+              text_box: [100, 80, 200, 300]
+            }
+          ],
+          memory_update: {
+            scene_summary: 'C01 nói chuyện xa cách với C02.',
+            characters: [
+              { id: 'c01', name: 'An', aliases: [] },
+              { id: 'c02', name: 'Bình', aliases: [] }
+            ],
+            relationships: [
+              {
+                speakerId: 'c01',
+                listenerId: 'c02',
+                self: 'tôi',
+                other: 'cô',
+                relationship: 'xa cách',
+                evidence: { bubbleOrder: 1 }
+              }
+            ]
+          }
+        });
+      }
+      if (apiCalls === 2) {
+        return makeGeminiResponse({
+          bubbles: [
+            {
+              order: 1,
+              type: 'speech',
+              original: 'P1',
+              translation: 'Tôi tin bạn mà.',
+              speakerId: 'c03',
+              listenerId: 'c04',
+              bubble_box: [80, 60, 220, 320],
+              text_box: [100, 80, 200, 300]
+            }
+          ],
+          memory_update: {
+            scene_summary: 'C03 và C04 trò chuyện.',
+            characters: [
+              { id: 'c03', name: 'Cường', aliases: [] },
+              { id: 'c04', name: 'Dũng', aliases: [] }
+            ],
+            relationships: [
+              {
+                speakerId: 'c03',
+                listenerId: 'c04',
+                self: 'tôi',
+                other: 'bạn',
+                relationship: 'bạn bè',
+                evidence: { bubbleOrder: 1 }
+              }
+            ]
+          }
+        });
+      }
+      return makeGeminiResponse({
+        bubbles: [
+          {
+            order: 1,
+            type: 'speech',
+            original: 'P0',
+            translation: 'Anh đợi em mãi đấy.',
+            speakerId: 'c01',
+            listenerId: 'c02',
+            bubble_box: [80, 60, 220, 320],
+            text_box: [100, 80, 200, 300]
+          }
+        ],
+        memory_update: {
+          scene_summary: 'C01 gặp C02.',
+          characters: [
+            { id: 'c01', name: 'An', aliases: [] },
+            { id: 'c02', name: 'Bình', aliases: [] }
+          ],
+          relationships: [
+            {
+              speakerId: 'c01',
+              listenerId: 'c02',
+              self: 'anh',
+              other: 'em',
+              relationship: 'người yêu',
+              evidence: { bubbleOrder: 1 }
+            }
+          ]
+        }
+      });
+    }
+  });
+
+  const events = [];
+  const queue = new TranslationJobQueue({
+    getSettings: async () =>
+      defaultSettings({
+        routingMode: 'manual',
+        quality: 'fast',
+        pipelineFlags: {
+          enableLocalDetector: false,
+          enableMissingTextRecovery: false,
+          enableEnhancedMask: true,
+          enableTimelineMemory: true
+        }
+      }),
+    onJobEvent: (ev) => events.push(ev),
+    detectorClient: {
+      detectSlice: async () => ({ ok: false, regions: [] })
+    }
+  });
+
+  const imgP0 = bytesToBase64(makeMockImageBytes(400, 600, 11));
+  const imgP1 = bytesToBase64(makeMockImageBytes(400, 600, 22));
+
+  // 1) Page 0 creates c01->c02 (anh/em)
+  const j0 = await queue.enqueue({
+    tabId: 1,
+    documentId: 'd1',
+    pageKey: 'p_0',
+    seriesId: 's/bug15',
+    chapterId: 'ch-1',
+    chapterNumber: 1,
+    pageIndex: 0,
+    direction: 'ltr',
+    imageBase64: imgP0
+  });
+  await waitFor(() => events.find((e) => e.jobId === j0.jobId && e.status === 'done'));
+
+  // 2) Page 1 creates c03->c04 (tôi/bạn)
+  const j1 = await queue.enqueue({
+    tabId: 1,
+    documentId: 'd1',
+    pageKey: 'p_1',
+    seriesId: 's/bug15',
+    chapterId: 'ch-1',
+    chapterNumber: 1,
+    pageIndex: 1,
+    direction: 'ltr',
+    imageBase64: imgP1
+  });
+  await waitFor(() => events.find((e) => e.jobId === j1.jobId && e.status === 'done'));
+
+  // 3) BUG-15a: Retranslate Page 0 with IDENTICAL relation (c01->c02: anh/em) -> Page 1's c03->c04 MUST stay verified!
+  const j0Re = await queue.enqueue({
+    tabId: 1,
+    documentId: 'd1',
+    pageKey: 'p_0',
+    seriesId: 's/bug15',
+    chapterId: 'ch-1',
+    chapterNumber: 1,
+    pageIndex: 0,
+    direction: 'ltr',
+    forceRetranslate: true,
+    imageBase64: imgP0
+  });
+  await waitFor(() => events.find((e) => e.jobId === j0Re.jobId && e.status === 'done'));
+
+  let relEvents = await listRelationEventsForSeries('s/bug15');
+  assert.equal(
+    relEvents.some((e) => e.speakerId === 'c01' && e.status === 'verified' && e.effective !== false),
+    true,
+    'BUG-15a: Page 0 c01->c02 must stay verified'
+  );
+  assert.equal(
+    relEvents.some((e) => e.speakerId === 'c03' && e.status === 'verified' && e.effective !== false),
+    true,
+    'BUG-15a: Identical retranslate on Page 0 MUST NOT invalidate Page 1 c03->c04'
+  );
+
+  // 4) BUG-16: Simulate Page 1 c03->c04 invalidated in DB while pre-page context matches cache -> cache hit MUST restore c03->c04 to verified with 0 AI calls!
+  const p1c03Before = relEvents.find((e) => e.pageIndex === 1 && e.speakerId === 'c03');
+  await putRelationEvent({ ...p1c03Before, status: 'invalidated', effective: false, needsReview: true });
+  const callsBeforeCacheHit = apiCalls;
+  const j1Cache = await queue.enqueue({
+    tabId: 1,
+    documentId: 'd1',
+    pageKey: 'p_1',
+    seriesId: 's/bug15',
+    chapterId: 'ch-1',
+    chapterNumber: 1,
+    pageIndex: 1,
+    direction: 'ltr',
+    forceRetranslate: false,
+    imageBase64: imgP1
+  });
+  const j1Done = await waitFor(() => events.find((e) => e.jobId === j1Cache.jobId && e.status === 'done'));
+  assert.equal(j1Done.fromCache, true, 'BUG-16: Page 1 must hit translation cache');
+  assert.equal(apiCalls, callsBeforeCacheHit, 'BUG-16: Cache hit MUST trigger 0 AI calls');
+
+  const eventsAfterCache = await listRelationEventsForSeries('s/bug15');
+  const restoredP1C03 = eventsAfterCache.find((e) => e.pageIndex === 1 && e.speakerId === 'c03');
+  assert.equal(restoredP1C03?.status, 'verified', 'BUG-16: Cache hit MUST restore invalidated relation event of that page to verified');
+  assert.equal(restoredP1C03?.effective, true);
+
+  // 5) BUG-15b: Add a downstream c01->c02 event on Page 2, then change Page 0 c01->c02 -> MUST invalidate Page 2 c01->c02 while keeping Page 1 c03->c04 verified!
+  await putRelationEvent(
+    createRelationEvent({
+      seriesId: 's/bug15',
+      chapterOrder: 1,
+      pageIndex: 2,
+      bubbleOrder: 1,
+      speakerId: 'c01',
+      listenerId: 'c02',
+      self: 'anh',
+      other: 'em'
+    })
+  );
+  scenarioPhase = 'changed_p0';
+  const j0Change = await queue.enqueue({
+    tabId: 1,
+    documentId: 'd1',
+    pageKey: 'p_0',
+    seriesId: 's/bug15',
+    chapterId: 'ch-1',
+    chapterNumber: 1,
+    pageIndex: 0,
+    direction: 'ltr',
+    forceRetranslate: true,
+    imageBase64: imgP0
+  });
+  await waitFor(() => events.find((e) => e.jobId === j0Change.jobId && e.status === 'done'));
+
+  relEvents = await listRelationEventsForSeries('s/bug15');
+  const p2c01 = relEvents.find((e) => e.pageIndex === 2 && e.speakerId === 'c01');
+  const p1c03 = relEvents.find((e) => e.pageIndex === 1 && e.speakerId === 'c03');
+  assert.equal(p2c01?.status, 'invalidated', 'BUG-15b: Changed pair c01->c02 MUST invalidate downstream c01->c02');
+  assert.equal(p1c03?.status, 'verified', 'BUG-15b: Unrelated pair c03->c04 MUST remain verified!');
+});

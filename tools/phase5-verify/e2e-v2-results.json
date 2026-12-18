@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-18T19:30:38.407Z",
+  "startedAt": "2026-12-18T19:43:47.545Z",
   "zipPath": "dist/comiclens-ai-v1.0.0.zip",
   "msedgeInstalled": false,
   "checks": {
@@ -36,7 +36,7 @@
       "ok": true,
       "translateCalls": 1,
       "status": "Hoàn tất trang 1 (4 thoại · @cf/google/gemma-4-26b-a4b-it).Trang 1/1",
-      "textSample": "#2worriedMuộn lắm rồi đấy...#4questioningĐịnh đi đâu thế hả?#1shoutingNày, đợi đã!#3 SFXRầmĐã dịch↻ Dịch lại",
+      "textSample": "#2exhaustedMuộn mất rồi...#4confrontationalĐịnh đi đâu đấy?#1shoutingNày, đợi đã!#3 SFXRầmĐã dịch↻ Dịch lại",
       "childCount": 2
     },
     "rapid20CycleMatrix": {
@@ -164,10 +164,23 @@
         ]
       }
     },
+    "shortViewportToolbarClamp": {
+      "ok": true,
+      "optRect": {
+        "top": 192.046875,
+        "bottom": 524
+      },
+      "glRect": {
+        "shellTop": 65.53125,
+        "drawerTop": 65.53125,
+        "optsOpen": false,
+        "vwOverflow": false
+      }
+    },
     "multiTabCoexistence": {
       "ok": true,
       "extraTranslateRequests": 0,
-      "tab2TextLen": 60
+      "tab2TextLen": 54
     },
     "swRestartPersistence": {
       "ok": true,
@@ -191,17 +204,17 @@
   },
   "swGatewayRequests": [
     {
-      "ts": 1797622241748,
+      "ts": 1797623031105,
       "method": "GET",
       "url": "https://comiclens-guest-gateway.nhutlmao251.workers.dev/v1/models"
     },
     {
-      "ts": 1797622242009,
+      "ts": 1797623031338,
       "method": "POST",
       "url": "https://comiclens-guest-gateway.nhutlmao251.workers.dev/v1/translate"
     },
     {
-      "ts": 1797622266183,
+      "ts": 1797623053584,
       "method": "POST",
       "url": "https://comiclens-guest-gateway.nhutlmao251.workers.dev/v1/translate"
     }
@@ -221,7 +234,7 @@
     }
   ],
   "chromeVersion": "Chrome/159.0.8154.112",
-  "extId": "fcpckedffncfgghkelleoaebafengojh",
+  "extId": "jmhljhbiikhnpaknnhbfnblhfpdopfda",
   "allPassed": true,
-  "finishedAt": "2026-12-18T19:31:22.164Z"
+  "finishedAt": "2026-12-18T19:44:29.891Z"
 }

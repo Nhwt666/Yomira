@@ -1038,3 +1038,35 @@ test('BUG-04 & BUG-03 UI: OverlayRenderer highlights lockedViolation bubbles in 
   assert.equal(toolbarState.isError, true);
   assert.match(toolbarState.statusText, /Dịch một phần/);
 });
+
+test('FloatingToolbar clamps height for short viewports and collapses Options when opening Glossary', () => {
+  const dom = createMockDOM({ innerWidth: 1280, innerHeight: 540 });
+  const sandbox = {
+    window: dom.window,
+    document: dom.document,
+    Node: { ELEMENT_NODE: 1 },
+    CSS: { escape: (s) => s },
+    structuredClone
+  };
+  sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'src/content/floating-toolbar.js'), 'utf8'), ctx, {
+    filename: 'src/content/floating-toolbar.js'
+  });
+
+  const tb = new ctx.window.__COMICLENS_NS__.FloatingToolbar({
+    onRequestGlossaryRefresh: () => {}
+  });
+
+  const styleText = tb.host.shadowRoot.children.find((c) => c.tagName === 'STYLE')?.textContent || '';
+  assert.ok(styleText.includes('max-height: calc(100vh - 24px)'), 'Shell must clamp height inside short viewports');
+  assert.ok(styleText.includes('max-height: min(52vh, calc(100vh - 210px))'), 'Glossary drawer must fit above toolbar');
+
+  tb.btnOptions.click();
+  assert.equal(tb.optionsPanel.classList.contains('open'), true);
+  tb.btnGlossary.click();
+  assert.equal(tb.drawer.classList.contains('open'), true);
+  assert.equal(tb.optionsPanel.classList.contains('open'), false, 'Opening Glossary must collapse Options so toolbar never clips top edge');
+
+  tb.destroy();
+});

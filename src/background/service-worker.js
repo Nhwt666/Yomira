@@ -1,6 +1,7 @@
 import {
   createEmptySeriesMemory,
   applyUserGlossaryEdit,
+  diffGlossaryEdits,
   deriveScopeIds
 } from '../core/context-memory.js';
 import { DEFAULT_PIPELINE_FLAGS, resolvePipelineFlags } from '../core/pipeline-contract.js';
@@ -651,23 +652,31 @@ async function handleContentMessage(msg, sender) {
       const seriesId = String(msg.seriesId || '').trim();
       if (!seriesId) return { ok: false, error: 'Thiếu seriesId.' };
       const edits = msg.edits || {};
-      const updated = await updateSeriesMemory(seriesId, (existing) =>
-        applyUserGlossaryEdit(existing, edits)
-      );
-      // Invalidate downstream snapshots & conflicting unlocked relation events (BUG-05)
-      const editedPairKeys = Array.isArray(edits.relationships)
-        ? edits.relationships
-            .filter((r) => r && r.speakerId && r.listenerId)
-            .map((r) => `${String(r.speakerId).trim()}->${String(r.listenerId).trim()}`)
-        : [];
+      const existing = (await getSeriesMemory(seriesId)) || createEmptySeriesMemory(seriesId);
+      const diff = diffGlossaryEdits(existing, edits);
+      if (!diff.hasChanges && !msg.invalidateEvents) {
+        return {
+          ok: true,
+          seriesMemory: existing,
+          changed: false,
+          invalidation: {
+            invalidatedEventCount: 0,
+            invalidatedSnapshotCount: 0,
+            timelineVersion: existing.timelineVersion || 1
+          }
+        };
+      }
+      const updated = await updateSeriesMemory(seriesId, (cur) => applyUserGlossaryEdit(cur, edits));
+      // Only invalidate downstream events for relationship pairs actually edited/removed (BUG-17)
+      const affectedPairKeys = [...new Set([...diff.changedRelationships, ...diff.removedRelationships])];
       const fromPoint = msg.fromPoint || { chapterOrder: 0, pageIndex: 0, bubbleOrder: 0 };
       const invalidation = await invalidateSeriesTimelineFrom(seriesId, fromPoint, {
         inclusive: true,
-        invalidateEvents: editedPairKeys.length > 0 || Boolean(msg.invalidateEvents),
-        onlyPairKeys: editedPairKeys.length > 0 && !msg.invalidateEvents ? editedPairKeys : null,
+        invalidateEvents: affectedPairKeys.length > 0 || Boolean(msg.invalidateEvents),
+        onlyPairKeys: affectedPairKeys.length > 0 && !msg.invalidateEvents ? affectedPairKeys : null,
         bumpTimelineVersion: false // already bumped atomically by applyUserGlossaryEdit
       });
-      return { ok: true, seriesMemory: updated, invalidation };
+      return { ok: true, seriesMemory: updated, changed: true, invalidation };
     }
 
     case 'CHECK_ORIGIN_PERMISSION': {

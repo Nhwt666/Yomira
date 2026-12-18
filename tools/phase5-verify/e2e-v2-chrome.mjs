@@ -670,19 +670,49 @@ async function main() {
       };
     })()`).catch((e) => ({ err: String(e) }));
     const mixedCalls = callsAfterMixed - callsAfterReload;
+    const mixedGeo = (mixedDbDiag.geoCounts || []).find((g) => (g.regions || []).length === 3);
     report.checks.mixedPageMode2Simultaneous = {
       ok:
-        mixedInspect.masks >= 1 &&
-        mixedInspect.callouts >= 1 &&
-        mixedCalls >= 1 &&
-        mixedCalls <= 2 &&
-        (mixedDbDiag.repairs?.length || 0) <= 1,
+        mixedInspect.masks === 2 &&
+        mixedInspect.callouts === 1 &&
+        mixedCalls === 1 &&
+        (mixedDbDiag.repairs?.length || 0) === 0 &&
+        (mixedGeo?.regions?.length || 0) === 3,
       mixedCalls,
       translateCallsTotal: callsAfterMixed,
       ...mixedInspect,
       mixedDbDiag
     };
     console.log('7. Mixed page Mode 2 (Smart Mask + Callout fallback):', JSON.stringify(report.checks.mixedPageMode2Simultaneous));
+
+    // Low-height viewport toolbar clamp check (1280x540)
+    await readerCdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 540, deviceScaleFactor: 1, mobile: false });
+    await sleep(180);
+    await clickToolbarButton(readerCdp, '⚙');
+    await sleep(150);
+    const optRect = await readerCdp.eval(`(() => {
+      const sr = document.getElementById('comiclens-toolbar-host')?.shadowRoot;
+      const shell = sr?.querySelector('.cl-shell')?.getBoundingClientRect();
+      return { top: shell?.top ?? -1, bottom: shell?.bottom ?? -1 };
+    })()`);
+    await clickToolbarButton(readerCdp, 'Glossary');
+    await sleep(200);
+    const glRect = await readerCdp.eval(`(() => {
+      const sr = document.getElementById('comiclens-toolbar-host')?.shadowRoot;
+      const shell = sr?.querySelector('.cl-shell')?.getBoundingClientRect();
+      const drawer = sr?.querySelector('.cl-drawer')?.getBoundingClientRect();
+      const optsOpen = sr?.querySelector('.cl-options')?.classList.contains('open');
+      return { shellTop: shell?.top ?? -1, drawerTop: drawer?.top ?? -1, optsOpen: Boolean(optsOpen), vwOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth };
+    })()`);
+    await clickToolbarButton(readerCdp, 'Glossary');
+    await readerCdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 960, deviceScaleFactor: 1, mobile: false });
+    await sleep(150);
+    report.checks.shortViewportToolbarClamp = {
+      ok: optRect.top >= 0 && glRect.shellTop >= 0 && glRect.drawerTop >= 0 && !glRect.optsOpen && !glRect.vwOverflow,
+      optRect,
+      glRect
+    };
+    console.log('7b. Short viewport toolbar clamp (1280x540):', JSON.stringify(report.checks.shortViewportToolbarClamp));
 
     // 9. Multi-tab check (open 2nd tab with ja.jpg, activate, verify clean coexistence)
     const { targetId: tab2Id } = await browserCdp.send('Target.createTarget', { url: jaUrl });

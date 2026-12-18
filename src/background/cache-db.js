@@ -2,6 +2,7 @@ import {
   compareTimelinePoints,
   createEmptySeriesMemory,
   createRelationEvent,
+  diffPageRelationEvents,
   invalidateTimelineFrom,
   mergeSeriesMemory
 } from '../core/context-memory.js';
@@ -463,6 +464,7 @@ export async function commitTranslationCompletion({
   timelinePoint = null,
   invalidateDownstreamFrom = null,
   replacePageAt = null,
+  restoreFromCache = false,
   cacheEntry,
   seriesMemory,
   chapterState,
@@ -573,9 +575,10 @@ export async function commitTranslationCompletion({
       }
     }
 
-    // Optional atomic page event replacement + downstream timeline invalidation (BUG-11 & BUG-05)
+    // Optional atomic page event replacement + diff-scoped downstream timeline invalidation (BUG-11, BUG-15, BUG-05)
     let replacedCurrentPageEventCount = 0;
     let invalidatedEventCount = 0;
+    const replacedCurrentEvents = [];
     if (!glossaryConflict && targetSeriesId && (replacePageAt || invalidateDownstreamFrom?.fromPoint)) {
       const relStore = tx.objectStore('relation_events');
       const existingEvents = (await reqToPromise(relStore.index('seriesId').getAll(targetSeriesId))) || [];
@@ -596,6 +599,7 @@ export async function commitTranslationCompletion({
             ev.chapterOrder === repCh &&
             ev.pageIndex === repPg
           ) {
+            replacedCurrentEvents.push(ev);
             const invEv = { ...ev, status: 'invalidated', effective: false, needsReview: true };
             relStore.put(invEv);
             existingEvents[i] = invEv;
@@ -604,74 +608,97 @@ export async function commitTranslationCompletion({
         }
       }
 
-      const effectiveInvFrom = invalidateDownstreamFrom?.fromPoint
-        ? invalidateDownstreamFrom
-        : replacedCurrentPageEventCount > 0
-          ? {
-              fromPoint: {
-                chapterOrder: Number(replacePageAt.chapterOrder),
-                pageIndex: Number(replacePageAt.pageIndex),
-                bubbleOrder: Number.MAX_SAFE_INTEGER
-              },
-              inclusive: false
-            }
-          : null;
+      let effectiveInvFrom = invalidateDownstreamFrom?.fromPoint ? invalidateDownstreamFrom : null;
+      if (!effectiveInvFrom && replacedCurrentPageEventCount > 0) {
+        const relDiff = diffPageRelationEvents(replacedCurrentEvents, relationEvents);
+        if (relDiff.relationsChanged) {
+          effectiveInvFrom = {
+            fromPoint: {
+              chapterOrder: Number(replacePageAt.chapterOrder),
+              pageIndex: Number(replacePageAt.pageIndex),
+              bubbleOrder: Number.MAX_SAFE_INTEGER
+            },
+            inclusive: false,
+            invalidateEvents: true,
+            onlyPairKeys: relDiff.changedPairKeys,
+            invalidateSnapshots: true
+          };
+        }
+      }
 
       if (effectiveInvFrom?.fromPoint) {
-        const invRes = invalidateTimelineFrom({
-          events: existingEvents.filter((e) => e && e.status === 'verified' && e.effective !== false),
-          snapshots: [],
-          fromPoint: effectiveInvFrom.fromPoint,
-          inclusive: Boolean(effectiveInvFrom.inclusive)
-        });
-        for (const invEv of invRes.invalidatedEvents) {
-          relStore.put(invEv);
-          invalidatedEventCount++;
-        }
-
-        const chStore = tx.objectStore('chapterProgress');
-        const allChapters = (await reqToPromise(chStore.index('seriesId').getAll(targetSeriesId))) || [];
-        for (const ch of allChapters) {
-          if (!ch || !ch.snapshotsByPage) continue;
-          // Skip current chapter if chapterState will overwrite it cleanly below
-          if (chapterState && ch.key === chapterState.key) continue;
-          const chOrder = Number.isFinite(Number(ch.chapterNumber)) ? Number(ch.chapterNumber) : 0;
-          const snapEntries = Object.entries(ch.snapshotsByPage).map(([pgKey, snap]) => ({
-            ...snap,
-            _pgKey: pgKey,
-            chapterOrder: chOrder,
-            pageIndex: Number(pgKey) || 0,
-            bubbleOrder: 0
-          }));
-          const snapInv = invalidateTimelineFrom({
-            events: [],
-            snapshots: snapEntries,
-            fromPoint: effectiveInvFrom.fromPoint,
-            inclusive: Boolean(effectiveInvFrom.inclusive)
-          });
-          let changed = false;
-          for (const s of snapInv.snapshots) {
-            if (s.invalidated && !ch.snapshotsByPage[s._pgKey]?.invalidated) {
-              ch.snapshotsByPage[s._pgKey] = {
-                ...ch.snapshotsByPage[s._pgKey],
-                needsReview: true,
-                invalidated: true
-              };
-              changed = true;
+        if (effectiveInvFrom.invalidateEvents !== false) {
+          const onlyPairs = Array.isArray(effectiveInvFrom.onlyPairKeys) ? effectiveInvFrom.onlyPairKeys : null;
+          if (!Array.isArray(effectiveInvFrom.onlyPairKeys) || onlyPairs.length > 0) {
+            const invRes = invalidateTimelineFrom({
+              events: existingEvents.filter((e) => {
+                if (!e || e.status !== 'verified' || e.effective === false) return false;
+                if (onlyPairs && onlyPairs.length > 0) {
+                  return onlyPairs.includes(`${e.speakerId}->${e.listenerId}`);
+                }
+                return true;
+              }),
+              snapshots: [],
+              fromPoint: effectiveInvFrom.fromPoint,
+              inclusive: Boolean(effectiveInvFrom.inclusive)
+            });
+            for (const invEv of invRes.invalidatedEvents) {
+              relStore.put(invEv);
+              invalidatedEventCount++;
             }
           }
-          if (changed) {
-            ch.updatedAt = Date.now();
-            chStore.put(ch);
+        }
+
+        if (effectiveInvFrom.invalidateSnapshots !== false) {
+          const chStore = tx.objectStore('chapterProgress');
+          const allChapters = (await reqToPromise(chStore.index('seriesId').getAll(targetSeriesId))) || [];
+          for (const ch of allChapters) {
+            if (!ch || !ch.snapshotsByPage) continue;
+            // Skip current chapter if chapterState will overwrite it cleanly below
+            if (chapterState && ch.key === chapterState.key) continue;
+            const chOrder = Number.isFinite(Number(ch.chapterNumber)) ? Number(ch.chapterNumber) : 0;
+            const snapEntries = Object.entries(ch.snapshotsByPage).map(([pgKey, snap]) => ({
+              ...snap,
+              _pgKey: pgKey,
+              chapterOrder: chOrder,
+              pageIndex: Number(pgKey) || 0,
+              bubbleOrder: 0
+            }));
+            const snapInv = invalidateTimelineFrom({
+              events: [],
+              snapshots: snapEntries,
+              fromPoint: effectiveInvFrom.fromPoint,
+              inclusive: Boolean(effectiveInvFrom.inclusive)
+            });
+            let changed = false;
+            for (const s of snapInv.snapshots) {
+              if (s.invalidated && !ch.snapshotsByPage[s._pgKey]?.invalidated) {
+                ch.snapshotsByPage[s._pgKey] = {
+                  ...ch.snapshotsByPage[s._pgKey],
+                  needsReview: true,
+                  invalidated: true
+                };
+                changed = true;
+              }
+            }
+            if (changed) {
+              ch.updatedAt = Date.now();
+              chStore.put(ch);
+            }
           }
         }
       }
     }
 
-    // Deduplicate and persist verified RelationEvents (two-tab concurrent commit safe)
+    // Deduplicate and persist verified RelationEvents (two-tab concurrent commit & BUG-16 cache restore safe)
     if (!glossaryConflict && Array.isArray(relationEvents) && relationEvents.length > 0) {
       const relStore = tx.objectStore('relation_events');
       const dedupIdx = relStore.index('dedupKey');
+      const lockedPairs = new Set(
+        (latestSeries?.relationships || [])
+          .filter((r) => r?.locked && r.speakerId && r.listenerId)
+          .map((r) => `${r.speakerId}->${r.listenerId}`)
+      );
       for (const rawEv of relationEvents) {
         if (!rawEv || rawEv.status === 'invalidated') continue;
         const ev =
@@ -681,6 +708,9 @@ export async function commitTranslationCompletion({
                 ...rawEv,
                 seriesId: rawEv.seriesId || targetSeriesId || ''
               });
+        if (restoreFromCache && lockedPairs.has(`${ev.speakerId}->${ev.listenerId}`)) {
+          continue;
+        }
         const existingMatches = await reqToPromise(dedupIdx.getAll(ev.dedupKey));
         const activeMatches = (existingMatches || []).filter((m) => m && m.status !== 'invalidated');
         if (activeMatches.length > 0) {
@@ -692,11 +722,14 @@ export async function commitTranslationCompletion({
       }
     }
 
-    // Rebuild SeriesMemory.relationships strictly from remaining verified events + user locks when events were replaced/invalidated (BUG-11)
+    // Rebuild SeriesMemory.relationships strictly from remaining verified events + user locks when events changed/restored (BUG-11, BUG-15, BUG-16)
     if (
       !glossaryConflict &&
       targetSeriesId &&
-      (replacePageAt || replacedCurrentPageEventCount > 0 || invalidatedEventCount > 0)
+      (replacePageAt ||
+        replacedCurrentPageEventCount > 0 ||
+        invalidatedEventCount > 0 ||
+        (restoreFromCache && insertedEventCount > 0))
     ) {
       const relStore = tx.objectStore('relation_events');
       const allAfter = (await reqToPromise(relStore.index('seriesId').getAll(targetSeriesId))) || [];

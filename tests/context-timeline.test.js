@@ -33,6 +33,8 @@ import {
   invalidateTimelineFrom,
   mergeSeriesMemory,
   applyUserGlossaryEdit,
+  diffGlossaryEdits,
+  diffPageRelationEvents,
   buildPostPageSnapshot,
   buildCacheKey,
   buildGeometryCacheKey
@@ -1400,4 +1402,199 @@ test('BUG-12: hashPrePageContext reflects verified AI relationship/character cha
   assert.notEqual(hWithAiRel, hChangedRel, 'Changing AI relationship pronouns MUST change contextHash');
   assert.notEqual(hWithAiRel, hChangedChar, 'Changing effective character identity MUST change contextHash');
   assert.equal(hWithAiRel, hReordered, 'Identical logical prompt state with different array order/timestamps MUST hash identically');
+});
+
+test('BUG-14: applyUserGlossaryEdit preserves dated aliases, nameHistory, roleHistory, facts & locked Ch5 leaks zero Ch80 secrets', () => {
+  const seriesId = 'site/bug14';
+  let mem = createEmptySeriesMemory(seriesId);
+  mem = mergeSeriesMemory(
+    mem,
+    {
+      characters: [
+        {
+          id: 'A',
+          name: 'Masked',
+          aliases: [],
+          role: 'stranger'
+        }
+      ]
+    },
+    { chapterOrder: 1, pageIndex: 0, bubbleOrder: 1 }
+  );
+  mem = mergeSeriesMemory(
+    mem,
+    {
+      characters: [
+        {
+          id: 'A',
+          name: 'Secret80',
+          aliases: ['Secret80'],
+          role: 'villain',
+          facts: ['Brother of MC']
+        }
+      ]
+    },
+    { chapterOrder: 80, pageIndex: 1, bubbleOrder: 1 }
+  );
+
+  // Confirm pre-edit Ch5 hides Ch80 secrets
+  const ch5Before = resolvePrePageTimelineState({ seriesMemory: mem, events: [], chapterOrder: 5, pageIndex: 0 });
+  assert.equal(ch5Before.characters.length, 1);
+  assert.equal(ch5Before.characters[0].name, 'Masked');
+  assert.deepEqual(ch5Before.characters[0].aliases, []);
+  const promptBefore = buildTranslationPrompt({
+    seriesMemory: ch5Before,
+    chapterContext: { sceneSummary: '', recentLines: [] },
+    direction: 'rtl',
+    stylePreset: 'auto'
+  });
+  assert.equal(JSON.stringify(promptBefore).includes('Secret80'), false, 'Pre-edit Ch5 prompt must not leak Ch80 alias');
+
+  // 1) No-op Glossary save with existing data MUST preserve version AND dated metadata verbatim!
+  const afterNoop = applyUserGlossaryEdit(mem, {
+    characters: mem.characters.map((c) => ({
+      id: c.id,
+      name: c.name,
+      aliases: (c.aliases || []).map((a) => (typeof a === 'string' ? a : a.value)),
+      locked: Boolean(c.locked)
+    })),
+    relationships: mem.relationships,
+    terms: mem.terms
+  });
+  assert.equal(afterNoop.glossaryVersion, mem.glossaryVersion, 'No-op save MUST NOT bump glossaryVersion');
+  const ch5AfterNoop = resolvePrePageTimelineState({
+    seriesMemory: afterNoop,
+    events: [],
+    chapterOrder: 5,
+    pageIndex: 0
+  });
+  assert.equal(ch5AfterNoop.characters[0].aliases.includes('Secret80'), false);
+
+  // 2) Locking Character A display name or renaming Character B MUST NOT strip Ch80 revealedAt or leak into Ch5!
+  const afterLock = applyUserGlossaryEdit(mem, {
+    characters: [
+      {
+        id: 'A',
+        name: 'Masked',
+        aliases: ['Secret80'],
+        locked: true
+      },
+      { id: 'B', name: 'Hero', aliases: [], locked: true }
+    ],
+    relationships: [],
+    terms: []
+  });
+  assert.equal(afterLock.glossaryVersion, mem.glossaryVersion + 1);
+  const savedCharA = afterLock.characters.find((c) => c.id === 'A');
+  assert.ok(savedCharA.nameHistory?.length >= 1, 'nameHistory MUST be preserved');
+  assert.ok(savedCharA.aliases.some((a) => typeof a === 'object' && a.value === 'Secret80' && a.revealedAt?.chapterOrder === 80));
+
+  const ch5AfterLock = resolvePrePageTimelineState({
+    seriesMemory: afterLock,
+    events: [],
+    chapterOrder: 5,
+    pageIndex: 0
+  });
+  assert.equal(ch5AfterLock.characters.find((c) => c.id === 'A').aliases.includes('Secret80'), false, 'Locked Ch A MUST still hide Ch80 alias at Ch5');
+  assert.notEqual(ch5AfterLock.characters.find((c) => c.id === 'A').role, 'villain');
+  const promptAfterLock = buildTranslationPrompt({
+    seriesMemory: ch5AfterLock,
+    chapterContext: { sceneSummary: '', recentLines: [] },
+    direction: 'rtl',
+    stylePreset: 'auto'
+  });
+  assert.equal(JSON.stringify(promptAfterLock).includes('Secret80'), false, 'Ch5 prompt after Glossary save MUST NOT contain Secret80');
+
+  // Ch80 MUST still see Secret80 and villain role!
+  const ch80AfterLock = resolvePrePageTimelineState({
+    seriesMemory: afterLock,
+    events: [],
+    chapterOrder: 80,
+    pageIndex: 5
+  });
+  assert.equal(ch80AfterLock.characters.find((c) => c.id === 'A').aliases.includes('Secret80'), true);
+});
+
+test('BUG-17: diffGlossaryEdits skips no-op saves & prevents character-only edits from invalidating unrelated relationships', async () => {
+  const mockIdb = createMockIndexedDB();
+  globalThis.indexedDB = mockIdb;
+  resetDBConnection();
+
+  const seriesId = 'site/bug17';
+  let mem = createEmptySeriesMemory(seriesId);
+  mem = mergeSeriesMemory(
+    mem,
+    {
+      characters: [
+        { id: 'c01', name: 'An' },
+        { id: 'c02', name: 'Binh' },
+        { id: 'c03', name: 'Cuong' },
+        { id: 'c04', name: 'Dung' }
+      ],
+      relationships: [
+        { speakerId: 'c01', listenerId: 'c02', self: 'anh', other: 'em', evidence: { bubbleOrder: 1 } },
+        { speakerId: 'c03', listenerId: 'c04', self: 'toi', other: 'ban', evidence: { bubbleOrder: 2 } }
+      ]
+    },
+    { chapterOrder: 1, pageIndex: 0, bubbleOrder: 1 }
+  );
+  await saveSeriesMemory(mem);
+  await putRelationEvent(
+    createRelationEvent({
+      seriesId,
+      chapterOrder: 2,
+      pageIndex: 0,
+      bubbleOrder: 1,
+      speakerId: 'c01',
+      listenerId: 'c02',
+      self: 'anh',
+      other: 'em'
+    })
+  );
+  await putRelationEvent(
+    createRelationEvent({
+      seriesId,
+      chapterOrder: 2,
+      pageIndex: 1,
+      bubbleOrder: 1,
+      speakerId: 'c03',
+      listenerId: 'c04',
+      self: 'toi',
+      other: 'ban'
+    })
+  );
+
+  // User edits ONLY c01 name while UI submits all existing relationships unchanged
+  const editPayload = {
+    characters: [
+      { id: 'c01', name: 'An (Edited)', aliases: [], locked: true },
+      { id: 'c02', name: 'Binh', aliases: [], locked: false },
+      { id: 'c03', name: 'Cuong', aliases: [], locked: false },
+      { id: 'c04', name: 'Dung', aliases: [], locked: false }
+    ],
+    relationships: mem.relationships,
+    terms: []
+  };
+  const diff = diffGlossaryEdits(mem, editPayload);
+  assert.equal(diff.hasChanges, true);
+  assert.deepEqual(diff.changedCharacters, ['c01']);
+  assert.deepEqual(diff.changedRelationships, []);
+  assert.deepEqual(diff.removedRelationships, []);
+
+  const affectedPairKeys = [...new Set([...diff.changedRelationships, ...diff.removedRelationships])];
+  assert.equal(affectedPairKeys.length, 0);
+
+  const updated = applyUserGlossaryEdit(mem, editPayload);
+  await saveSeriesMemory(updated);
+  await invalidateSeriesTimelineFrom(seriesId, { chapterOrder: 0, pageIndex: 0, bubbleOrder: 0 }, {
+    inclusive: true,
+    invalidateEvents: affectedPairKeys.length > 0,
+    onlyPairKeys: affectedPairKeys.length > 0 ? affectedPairKeys : null,
+    bumpTimelineVersion: false
+  });
+
+  const eventsAfter = await listRelationEventsForSeries(seriesId);
+  assert.equal(eventsAfter.find((e) => e.speakerId === 'c01')?.status, 'verified', 'Unchanged c01->c02 MUST remain verified');
+  assert.equal(eventsAfter.find((e) => e.speakerId === 'c03')?.status, 'verified', 'Unchanged c03->c04 MUST remain verified');
+  assert.equal((await getSeriesMemory(seriesId)).timelineVersion, mem.timelineVersion, 'TimelineVersion MUST not bump for name-only edit without relationship change');
 });

@@ -9,8 +9,8 @@
 <br/>
 
 [![CI](https://github.com/Nhwt666/Yomira/actions/workflows/ci.yml/badge.svg)](https://github.com/Nhwt666/Yomira/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/tests-156%2F156%20passing-22c55e?style=flat-square)](docs/testing-guide.md)
-[![Chrome E2E](https://img.shields.io/badge/Chrome%20159%20E2E-10%2F10%20verified-0ea5e9?style=flat-square)](tools/phase5-verify/e2e-v2-results.json)
+[![Tests](https://img.shields.io/badge/tests-160%2F160%20passing-22c55e?style=flat-square)](docs/testing-guide.md)
+[![Chrome E2E](https://img.shields.io/badge/Chrome%20159%20E2E-11%2F11%20verified-0ea5e9?style=flat-square)](tools/phase5-verify/e2e-v2-results.json)
 [![Manifest V3](https://img.shields.io/badge/Chrome%20%2F%20Edge-Manifest%20V3-6366f1?style=flat-square)](manifest.json)
 [![Local OCR](https://img.shields.io/badge/PP--OCRv5-WebGPU%20%2B%20WASM-f59e0b?style=flat-square)](docs/ocr-architecture.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
@@ -160,7 +160,7 @@ Then complete Chrome/Edge's 1-time local load step:
 git clone https://github.com/Nhwt666/Yomira.git
 cd Yomira
 .\install.ps1           # Or .\install.cmd on Windows / ./install.sh on macOS & Linux
-npm run test:all        # Run all 156 automated tests (136 extension + 20 worker)
+npm run test:all        # Run all 160 automated tests (140 extension + 20 worker)
 npm run pack:release    # Build dist/comiclens-ai-v1.0.0.zip + SHA256SUMS.txt + release-manifest.json
 npm run doctor          # Check Guest Gateway health, Ollama/LM Studio, and browser setup
 ```
@@ -194,7 +194,7 @@ Yomira/
 ├── worker/                  # Cloudflare Workers Free Guest Gateway + Durable Object QuotaManager
 ├── cli/                     # One-command installer & diagnostics CLI (`comiclens`)
 ├── scripts/                 # Reproducible MV3 release packager (`pack-release.mjs`)
-├── tests/                   # 136 Extension tests (unit, integration, timeline DB, OCR/CV, rendering)
+├── tests/                   # 140 Extension tests (unit, integration, timeline DB, OCR/CV, rendering)
 ├── tools/                   # Live Vision probes, A/B/C benchmarks & Chrome CDP E2E verification
 └── docs/                    # Architecture specs, API contract, benchmarks, walkthrough & showcase images
 ```
@@ -205,11 +205,11 @@ Yomira/
 
 | Verification Gate | Result | Evidence |
 |---|---|---|
-| **Automated Test Suite (`npm run test:all`)** | **156 / 156 PASS** (`136` extension + `20` worker) | `tests/*.test.js`, `worker/test/*.test.js` |
+| **Automated Test Suite (`npm run test:all`)** | **160 / 160 PASS** (`140` extension + `20` worker) | `tests/*.test.js`, `worker/test/*.test.js` |
 | **Static Security & Syntax Audit** | **49 / 49** files valid, **0** unsafe DOM/eval patterns, **0** CDN runtime scripts | `.github/workflows/ci.yml` |
-| **Chrome 159 Extracted-ZIP E2E** | **10 / 10 PASS** (Fresh install, DB `v1→v2`, Live Guest AI, 20-cycle mode/zoom/480px matrix, Reload cache, Offline mode, Mixed Smart Mask + Callout, Multi-tab, SW restart, `0` console errors) | [e2e-v2-results.json](tools/phase5-verify/e2e-v2-results.json) |
+| **Chrome 159 Extracted-ZIP E2E** | **11 / 11 PASS** (Fresh install, DB `v1→v2`, Live Guest AI, 20-cycle mode/zoom/480px matrix, Reload cache, Offline mode, Mixed Smart Mask + Callout, Short `540px` viewport clamp, Multi-tab, SW restart, `0` console errors) | [e2e-v2-results.json](tools/phase5-verify/e2e-v2-results.json) |
 | **Local PP-OCRv5 Benchmarks (Chrome 159)** | WebGPU **`p50 = 84 ms`** · WASM CPU fallback **`p50 = 512 ms`** · Peak JS heap **`1.44 MiB`** | [BENCHMARK-ABC.md](tools/phase5-verify/BENCHMARK-ABC.md) |
-| **Packaged Release Size (All-Inclusive Local OCR)** | **`11.47 MiB`** (`11,744.5 KiB` compressed ZIP, zero external runtime dependencies) | `npm run pack:release` |
+| **Packaged Release Size (All-Inclusive Local OCR)** | **`11.47 MiB`** (`11,747.4 KiB` compressed ZIP, zero external runtime dependencies) | `npm run pack:release` |
 
 ### Current Scope & Known Limitations (Beta / Limited Testing)
 - Benchmarks and E2E verification currently cover synthetic multi-language pages (`ja`/`ko`/`zh`/`en`) and mixed flat/textured pages; a full 40-page licensed real-scan benchmark and 50–100 page long-session RAM telemetry profile remain before Stable `v1.0.0`.

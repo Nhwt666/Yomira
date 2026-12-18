@@ -35,6 +35,8 @@ import {
   resolvePrePageContext,
   resolvePrePageTimelineState,
   resolvePostPageTimelineState,
+  createRelationEvent,
+  diffPageRelationEvents,
   compareTimelinePoints,
   buildPostPageSnapshot,
   commitPageSnapshotToChapter,
@@ -1964,10 +1966,76 @@ export class TranslationJobQueue {
             memoryUpdate: cached.memoryUpdate,
             isPartialCapture: false
           });
+          // BUG-16: re-validate cached relation events against current Glossary/locks and restore any missing/invalidated ones
+          let eventsToRestore = [];
+          if (flags.enableTimelineMemory) {
+            const revalidatedCache = revalidateMergedPage({
+              bubbles: cached.bubbles || [],
+              memoryUpdate: cached.memoryUpdate || null,
+              seriesMemory: effectiveSeriesMemory,
+              timelinePoint,
+              isRepair: false
+            });
+            const lockedPairs = new Set(
+              (seriesMemory?.relationships || [])
+                .filter((r) => r?.locked && r.speakerId && r.listenerId)
+                .map((r) => `${r.speakerId}->${r.listenerId}`)
+            );
+            const hasViolation = (revalidatedCache.bubbles || []).some(
+              (b) => b && (Boolean(b.lockedViolation) || b.needsReview === true)
+            );
+            let candidateEvents = revalidatedCache.relationshipPolicy?.verifiedEvents || [];
+            if (
+              candidateEvents.length === 0 &&
+              !hasViolation &&
+              Array.isArray(cached.verifiedRelationEvents) &&
+              cached.verifiedRelationEvents.length > 0
+            ) {
+              candidateEvents = cached.verifiedRelationEvents
+                .filter((ev) => ev?.speakerId && ev?.listenerId && !lockedPairs.has(`${ev.speakerId}->${ev.listenerId}`))
+                .map((ev) =>
+                  createRelationEvent({
+                    seriesId: job.seriesId,
+                    chapterOrder,
+                    pageIndex: job.pageIndex,
+                    bubbleOrder: ev.bubbleOrder || 1,
+                    speakerId: ev.speakerId,
+                    listenerId: ev.listenerId,
+                    self: ev.self,
+                    other: ev.other,
+                    relationship: ev.relationship || '',
+                    evidence: ev.evidence || null,
+                    status: 'verified',
+                    effective: true
+                  })
+                );
+            }
+            const activePagePairs = new Set(
+              allRelationEvents
+                .filter(
+                  (ev) =>
+                    ev &&
+                    ev.status === 'verified' &&
+                    ev.effective !== false &&
+                    ev.chapterOrder === chapterOrder &&
+                    ev.pageIndex === job.pageIndex
+                )
+                .map((ev) => `${ev.speakerId}->${ev.listenerId}`)
+            );
+            eventsToRestore = candidateEvents.filter(
+              (ev) =>
+                ev &&
+                ev.speakerId &&
+                ev.listenerId &&
+                !lockedPairs.has(`${ev.speakerId}->${ev.listenerId}`) &&
+                !activePagePairs.has(`${ev.speakerId}->${ev.listenerId}`)
+            );
+          }
+
           const postSeriesForHash = flags.enableTimelineMemory
             ? resolvePostPageTimelineState({
                 seriesMemory,
-                events: allRelationEvents,
+                events: eventsToRestore.length > 0 ? [...allRelationEvents, ...eventsToRestore] : allRelationEvents,
                 chapterOrder,
                 pageIndex: job.pageIndex
               })
@@ -1984,11 +2052,14 @@ export class TranslationJobQueue {
             jobId: job.jobId,
             expectedDataEpoch: job.dataEpoch,
             expectedConfigVersion: job.configVersion,
+            expectedGlossaryVersion,
             expectedTimelineVersion,
             seriesId: job.seriesId,
             cacheEntry: null,
             seriesMemory: null,
             chapterState: nextChapter,
+            relationEvents: eventsToRestore,
+            restoreFromCache: eventsToRestore.length > 0,
             isPartialCapture: false
           });
 
@@ -2509,6 +2580,16 @@ export class TranslationJobQueue {
         lockedViolationCount,
         bubbles: styledBubbles,
         memoryUpdate: combinedMemoryUpdate,
+        verifiedRelationEvents: verifiedRelationEvents.map((ev) => ({
+          speakerId: ev.speakerId,
+          listenerId: ev.listenerId,
+          self: ev.self,
+          other: ev.other,
+          relationship: ev.relationship || '',
+          bubbleOrder: ev.bubbleOrder || 1,
+          evidence: ev.evidence || null
+        })),
+        preContextHash,
         createdAt: Date.now()
       };
 
@@ -2567,11 +2648,12 @@ export class TranslationJobQueue {
           sceneOverrides: revalidated.relationshipPolicy?.sceneOnly || null
         });
         const postHash = await hashPrePageContext(postSnap, previewSeries);
+        finalResult.postContextHash = postHash;
         const prevPageSnap = chapterState?.snapshotsByPage?.[job.pageIndex];
         const postContextChanged = Boolean(
           prevPageSnap?.postContextHash && prevPageSnap.postContextHash !== postHash
         );
-        const hadPriorCurrentPageEvents = allRelationEvents.some(
+        const priorCurrentPageEvents = allRelationEvents.filter(
           (ev) =>
             ev &&
             ev.status === 'verified' &&
@@ -2579,23 +2661,29 @@ export class TranslationJobQueue {
             ev.chapterOrder === chapterOrder &&
             ev.pageIndex === job.pageIndex
         );
+        const relDiff = diffPageRelationEvents(priorCurrentPageEvents, verifiedRelationEvents);
         nextChapter = commitPageSnapshotToChapter(chapterState, {
           pageIndex: job.pageIndex,
           preContextHash,
           postContextHash: postHash,
           postSnapshot: postSnap
         });
-        // BUG-11 & BUG-05: explicit forceRetranslate replaces prior events of THIS page & invalidates downstream timeline points
+        // BUG-11 & BUG-15 & BUG-05: explicit forceRetranslate ONLY replaces/invalidates when verified relations or post-context actually changed
         if (flags.enableTimelineMemory && job.forceRetranslate) {
-          replacePageAt = { chapterOrder, pageIndex: job.pageIndex };
-          if (postContextChanged || verifiedRelationEvents.length > 0 || hadPriorCurrentPageEvents) {
+          if (relDiff.relationsChanged) {
+            replacePageAt = { chapterOrder, pageIndex: job.pageIndex };
+          }
+          if (relDiff.relationsChanged || postContextChanged) {
             invalidateDownstreamFrom = {
               fromPoint: {
                 chapterOrder,
                 pageIndex: job.pageIndex,
                 bubbleOrder: Number.MAX_SAFE_INTEGER
               },
-              inclusive: false
+              inclusive: false,
+              invalidateEvents: relDiff.relationsChanged,
+              onlyPairKeys: relDiff.changedPairKeys,
+              invalidateSnapshots: true
             };
           }
         }
