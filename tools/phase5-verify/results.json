@@ -1,0 +1,1191 @@
+{
+  "generatedAt": "2026-12-18T14:39:22.937Z",
+  "gateway": "https://comiclens-guest-gateway.nhutlmao251.workers.dev",
+  "defaultModel": "@cf/google/gemma-4-26b-a4b-it",
+  "catalogVersion": "2026-12-18.2",
+  "totalPages": 12,
+  "succeededPages": 12,
+  "jsonValidRate": 1,
+  "medianLatencyMs": 14672,
+  "p95LatencyMs": 52245,
+  "totalNeurons": 329,
+  "byLang": {
+    "ja": {
+      "pages": 3,
+      "jsonValidRate": 1,
+      "detectRecall": 1,
+      "meanOcrSim": 0.986,
+      "boxCenterHit": 0.889,
+      "boxIoU50": 0.194,
+      "meanTextIoU": 0.434,
+      "orderAccuracy": 0.889,
+      "vietnameseOkRate": 1,
+      "medianLatencyMs": 13138,
+      "p95LatencyMs": 13229,
+      "totalNeurons": 75
+    },
+    "ko": {
+      "pages": 3,
+      "jsonValidRate": 1,
+      "detectRecall": 1,
+      "meanOcrSim": 1,
+      "boxCenterHit": 1,
+      "boxIoU50": 0.222,
+      "meanTextIoU": 0.336,
+      "orderAccuracy": 1,
+      "vietnameseOkRate": 1,
+      "medianLatencyMs": 15127,
+      "p95LatencyMs": 23463,
+      "totalNeurons": 87
+    },
+    "zh": {
+      "pages": 3,
+      "jsonValidRate": 1,
+      "detectRecall": 1,
+      "meanOcrSim": 0.98,
+      "boxCenterHit": 1,
+      "boxIoU50": 0.333,
+      "meanTextIoU": 0.425,
+      "orderAccuracy": 1,
+      "vietnameseOkRate": 1,
+      "medianLatencyMs": 21058,
+      "p95LatencyMs": 23159,
+      "totalNeurons": 83
+    },
+    "en": {
+      "pages": 3,
+      "jsonValidRate": 1,
+      "detectRecall": 1,
+      "meanOcrSim": 1,
+      "boxCenterHit": 1,
+      "boxIoU50": 0.889,
+      "meanTextIoU": 0.61,
+      "orderAccuracy": 1,
+      "vietnameseOkRate": 1,
+      "medianLatencyMs": 51623,
+      "p95LatencyMs": 52245,
+      "totalNeurons": 84
+    }
+  },
+  "records": [
+    {
+      "lang": "ja",
+      "pageIndex": 1,
+      "pageId": "ja",
+      "requestId": "p5_ja_t3ay04_a1",
+      "imageBytes": 110571,
+      "httpStatus": 200,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "latencyMs": 12034,
+      "wallMs": 12304,
+      "usage": {
+        "inputTokens": 1016,
+        "outputTokens": 499,
+        "totalTokens": 1515,
+        "derivedNeurons": 23
+      },
+      "quota": {
+        "clientDailyUsed": 1,
+        "clientDailyLimit": 25,
+        "clientDailyRemaining": 24,
+        "clientRpmUsed": 1,
+        "rpmLimit": 6,
+        "maxConcurrent": 1,
+        "globalBudgetAvailable": true,
+        "globalBudgetPercentUsed": 5,
+        "resetAt": "2026-12-19T00:00:00.000Z"
+      },
+      "error": null,
+      "parseOk": true,
+      "parseError": null,
+      "contextIn": {
+        "sceneSummary": "",
+        "recentLineCount": 0,
+        "knownCharacters": []
+      },
+      "memoryUpdate": {
+        "scene_summary": "Hai nhân vật không rõ mặt đang đối mặt với nhau. Một người đang gọi giật lại và hỏi định đi đâu, trong khi có tiếng động mạnh (rầm) xảy ra.",
+        "characters": [],
+        "relationships": []
+      },
+      "metrics": {
+        "gtCount": 4,
+        "predCount": 4,
+        "detectRecall": 1,
+        "detectPrecision": 1,
+        "meanOcrSim": 1,
+        "meanTextIoU": 0.52,
+        "boxIoU50": 0.25,
+        "boxCenterHit": 1,
+        "orderAccuracy": 0.833,
+        "vietnameseOk": true,
+        "matched": [
+          {
+            "gt": "おい、待てよ！",
+            "original": "おい、待てよ!",
+            "translation": "Này, đợi đã!",
+            "textIoU": 0.498,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "もう遅いんだ…",
+            "original": "もう遅いんだ...",
+            "translation": "Muộn mất rồi...",
+            "textIoU": 0.478,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "ドン",
+            "original": "ドン",
+            "translation": "Rầm",
+            "textIoU": 0.627,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "どこへ行くつもりだ？",
+            "original": "どこへ行くつもりだ?",
+            "translation": "Định đi đâu đấy hả?",
+            "textIoU": 0.478,
+            "centerHit": true,
+            "ocrSim": 1
+          }
+        ],
+        "unmatchedGt": []
+      }
+    },
+    {
+      "lang": "ja",
+      "pageIndex": 2,
+      "pageId": "ja-p2",
+      "requestId": "p5_ja_p2_t3ay04_a1",
+      "imageBytes": 113153,
+      "httpStatus": 200,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "latencyMs": 13229,
+      "wallMs": 13409,
+      "usage": {
+        "inputTokens": 1118,
+        "outputTokens": 534,
+        "totalTokens": 1652,
+        "derivedNeurons": 25
+      },
+      "quota": {
+        "clientDailyUsed": 2,
+        "clientDailyLimit": 25,
+        "clientDailyRemaining": 23,
+        "clientRpmUsed": 2,
+        "rpmLimit": 6,
+        "maxConcurrent": 1,
+        "globalBudgetAvailable": true,
+        "globalBudgetPercentUsed": 5,
+        "resetAt": "2026-12-19T00:00:00.000Z"
+      },
+      "error": null,
+      "parseOk": true,
+      "parseError": null,
+      "contextIn": {
+        "sceneSummary": "Hai nhân vật không rõ mặt đang đối mặt với nhau. Một người đang gọi giật lại và hỏi định đi đâu, trong khi có tiếng động mạnh (rầm) xảy ra.",
+        "recentLineCount": 4,
+        "knownCharacters": []
+      },
+      "memoryUpdate": {
+        "scene_summary": "Một nhân vật đang thúc giục Kenji không được dừng lại và nhắc nhở về tình đồng đội, trong khi nhân vật kia quyết tâm tự mình giải quyết mọi chuyện giữa tiếng động lớn vang lên.",
+        "characters": [
+          {
+            "id": "c01",
+            "name": "Kenji",
+            "aliases": []
+          }
+        ],
+        "relationships": []
+      },
+      "metrics": {
+        "gtCount": 4,
+        "predCount": 4,
+        "detectRecall": 1,
+        "detectPrecision": 1,
+        "meanOcrSim": 1,
+        "meanTextIoU": 0.448,
+        "boxIoU50": 0,
+        "boxCenterHit": 1,
+        "orderAccuracy": 0.833,
+        "vietnameseOk": true,
+        "matched": [
+          {
+            "gt": "健二、もう止めるな。",
+            "original": "健二、もう止めるな。",
+            "translation": "Kenji, đừng dừng lại nữa.",
+            "textIoU": 0.424,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "俺たちは仲間だろ！",
+            "original": "俺たちは仲間だろ!",
+            "translation": "Chúng ta là đồng đội mà!",
+            "textIoU": 0.485,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "ゴゴゴ",
+            "original": "ゴゴゴ",
+            "translation": "Ầm ầm ầm",
+            "textIoU": 0.484,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "一人で決着をつける。",
+            "original": "一人で決着をつける。",
+            "translation": "Tớ sẽ tự mình kết thúc chuyện này.",
+            "textIoU": 0.4,
+            "centerHit": true,
+            "ocrSim": 1
+          }
+        ],
+        "unmatchedGt": []
+      }
+    },
+    {
+      "lang": "ja",
+      "pageIndex": 3,
+      "pageId": "ja-p3",
+      "requestId": "p5_ja_p3_t3ay04_a1",
+      "imageBytes": 108664,
+      "httpStatus": 200,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "latencyMs": 13138,
+      "wallMs": 13274,
+      "usage": {
+        "inputTokens": 1133,
+        "outputTokens": 582,
+        "totalTokens": 1715,
+        "derivedNeurons": 27
+      },
+      "quota": {
+        "clientDailyUsed": 3,
+        "clientDailyLimit": 25,
+        "clientDailyRemaining": 22,
+        "clientRpmUsed": 3,
+        "rpmLimit": 6,
+        "maxConcurrent": 1,
+        "globalBudgetAvailable": true,
+        "globalBudgetPercentUsed": 5,
+        "resetAt": "2026-12-19T00:00:00.000Z"
+      },
+      "error": null,
+      "parseOk": true,
+      "parseError": null,
+      "contextIn": {
+        "sceneSummary": "Một nhân vật đang thúc giục Kenji không được dừng lại và nhắc nhở về tình đồng đội, trong khi nhân vật kia quyết tâm tự mình giải quyết mọi chuyện giữa tiếng động lớn vang lên.",
+        "recentLineCount": 4,
+        "knownCharacters": [
+          "c01:Kenji"
+        ]
+      },
+      "memoryUpdate": {
+        "scene_summary": "Kenji và người đồng đội tạm thời chia tay nhau. Người đồng đội dặn Kenji đừng làm quá sức, còn Kenji trấn an rằng mình sẽ quay lại ngay.",
+        "characters": [
+          {
+            "id": "c01",
+            "name": "Kenji",
+            "aliases": []
+          }
+        ],
+        "relationships": []
+      },
+      "metrics": {
+        "gtCount": 3,
+        "predCount": 3,
+        "detectRecall": 1,
+        "detectPrecision": 1,
+        "meanOcrSim": 0.958,
+        "meanTextIoU": 0.333,
+        "boxIoU50": 0.333,
+        "boxCenterHit": 0.667,
+        "orderAccuracy": 1,
+        "vietnameseOk": true,
+        "matched": [
+          {
+            "gt": "健二！無茶をするな！",
+            "original": "健二！無理をするな！",
+            "translation": "Kenji! Đừng có làm quá sức đấy!",
+            "textIoU": 0.441,
+            "centerHit": true,
+            "ocrSim": 0.875
+          },
+          {
+            "gt": "心配するな、すぐ戻る。",
+            "original": "心配するな、すぐ戻る。",
+            "translation": "Đừng lo, tớ sẽ quay lại ngay thôi.",
+            "textIoU": 0.559,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "こうして二人は別れた。",
+            "original": "こうして二人は別れた。",
+            "translation": "Và thế là hai người họ chia tay nhau.",
+            "textIoU": 0,
+            "centerHit": false,
+            "ocrSim": 1
+          }
+        ],
+        "unmatchedGt": []
+      }
+    },
+    {
+      "lang": "ko",
+      "pageIndex": 1,
+      "pageId": "ko",
+      "requestId": "p5_ko_t3ay04_a1",
+      "imageBytes": 109182,
+      "httpStatus": 200,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "latencyMs": 15127,
+      "wallMs": 15300,
+      "usage": {
+        "inputTokens": 1006,
+        "outputTokens": 546,
+        "totalTokens": 1552,
+        "derivedNeurons": 25
+      },
+      "quota": {
+        "clientDailyUsed": 4,
+        "clientDailyLimit": 25,
+        "clientDailyRemaining": 21,
+        "clientRpmUsed": 4,
+        "rpmLimit": 6,
+        "maxConcurrent": 1,
+        "globalBudgetAvailable": true,
+        "globalBudgetPercentUsed": 6,
+        "resetAt": "2026-12-19T00:00:00.000Z"
+      },
+      "error": null,
+      "parseOk": true,
+      "parseError": null,
+      "contextIn": {
+        "sceneSummary": "",
+        "recentLineCount": 0,
+        "knownCharacters": []
+      },
+      "memoryUpdate": {
+        "scene_summary": "Hai nhân vật đang vội vã. Một người đang chạy đi vì sợ trễ học, người còn lại gọi với theo để đi cùng.",
+        "characters": [],
+        "relationships": []
+      },
+      "metrics": {
+        "gtCount": 3,
+        "predCount": 3,
+        "detectRecall": 1,
+        "detectPrecision": 1,
+        "meanOcrSim": 1,
+        "meanTextIoU": 0.444,
+        "boxIoU50": 0.333,
+        "boxCenterHit": 1,
+        "orderAccuracy": 1,
+        "vietnameseOk": true,
+        "matched": [
+          {
+            "gt": "야, 어디 가는 거야?",
+            "original": "야, 어디 가는 거야?",
+            "translation": "Này, đi đâu đấy?",
+            "textIoU": 0.232,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "학교 늦었어! 먼저 갈게!",
+            "original": "학교 늦었어! 먼저 갈게!",
+            "translation": "Trễ học mất rồi! Tớ đi trước đây!",
+            "textIoU": 0.699,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "잠깐만, 같이 가자!",
+            "original": "잠깐만, 같이 가자!",
+            "translation": "Chờ chút, đi cùng nhau đi!",
+            "textIoU": 0.401,
+            "centerHit": true,
+            "ocrSim": 1
+          }
+        ],
+        "unmatchedGt": []
+      }
+    },
+    {
+      "lang": "ko",
+      "pageIndex": 2,
+      "pageId": "ko-p2",
+      "requestId": "p5_ko_p2_t3ay04_a1",
+      "imageBytes": 109961,
+      "httpStatus": 200,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "latencyMs": 14672,
+      "wallMs": 14875,
+      "usage": {
+        "inputTokens": 1099,
+        "outputTokens": 701,
+        "totalTokens": 1800,
+        "derivedNeurons": 30
+      },
+      "quota": {
+        "clientDailyUsed": 5,
+        "clientDailyLimit": 25,
+        "clientDailyRemaining": 20,
+        "clientRpmUsed": 4,
+        "rpmLimit": 6,
+        "maxConcurrent": 1,
+        "globalBudgetAvailable": true,
+        "globalBudgetPercentUsed": 6,
+        "resetAt": "2026-12-19T00:00:00.000Z"
+      },
+      "error": null,
+      "parseOk": true,
+      "parseError": null,
+      "contextIn": {
+        "sceneSummary": "Hai nhân vật đang vội vã. Một người đang chạy đi vì sợ trễ học, người còn lại gọi với theo để đi cùng.",
+        "recentLineCount": 3,
+        "knownCharacters": []
+      },
+      "memoryUpdate": {
+        "scene_summary": "Ji-su nhắc nhở Min-su rằng cậu ấy đã bỏ quên túi xách. Min-su nhận ra và cảm ơn Ji-su, trong khi Ji-su tỏ vẻ hơi cằn nhằn về sự hay quên của Min-su.",
+        "characters": [
+          {
+            "id": "c01",
+            "name": "Min-su",
+            "aliases": []
+          },
+          {
+            "id": "c02",
+            "name": "Ji-su",
+            "aliases": []
+          }
+        ],
+        "relationships": [
+          {
+            "speakerId": "c02",
+            "listenerId": "c01",
+            "self": "Ji-su",
+            "other": "Min-su",
+            "relationship": "bạn bè"
+          }
+        ]
+      },
+      "metrics": {
+        "gtCount": 3,
+        "predCount": 3,
+        "detectRecall": 1,
+        "detectPrecision": 1,
+        "meanOcrSim": 1,
+        "meanTextIoU": 0.377,
+        "boxIoU50": 0.333,
+        "boxCenterHit": 1,
+        "orderAccuracy": 1,
+        "vietnameseOk": true,
+        "matched": [
+          {
+            "gt": "민수야, 가방 두고 갔잖아!",
+            "original": "민수야, 가방 두고 갔잖아!",
+            "translation": "Min-su à, cậu bỏ quên túi xách này!",
+            "textIoU": 0.273,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "어? 진짜네, 고마워 지수야!",
+            "original": "어? 진짜네, 고마워 지수야!",
+            "translation": "Ơ? Thật này, cảm ơn cậu nhé Ji-su!",
+            "textIoU": 0.532,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "맨날 깜빡하냐, 진짜.",
+            "original": "맨날 깜빡하냐, 진짜.",
+            "translation": "Lúc nào cũng quên hết cả, thật là.",
+            "textIoU": 0.325,
+            "centerHit": true,
+            "ocrSim": 1
+          }
+        ],
+        "unmatchedGt": []
+      }
+    },
+    {
+      "lang": "ko",
+      "pageIndex": 3,
+      "pageId": "ko-p3",
+      "requestId": "p5_ko_p3_t3ay04_a1",
+      "imageBytes": 110119,
+      "httpStatus": 200,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "latencyMs": 23463,
+      "wallMs": 23619,
+      "usage": {
+        "inputTokens": 1212,
+        "outputTokens": 760,
+        "totalTokens": 1972,
+        "derivedNeurons": 32
+      },
+      "quota": {
+        "clientDailyUsed": 6,
+        "clientDailyLimit": 25,
+        "clientDailyRemaining": 19,
+        "clientRpmUsed": 3,
+        "rpmLimit": 6,
+        "maxConcurrent": 1,
+        "globalBudgetAvailable": true,
+        "globalBudgetPercentUsed": 6,
+        "resetAt": "2026-12-19T00:00:00.000Z"
+      },
+      "error": null,
+      "parseOk": true,
+      "parseError": null,
+      "contextIn": {
+        "sceneSummary": "Ji-su nhắc nhở Min-su rằng cậu ấy đã bỏ quên túi xách. Min-su nhận ra và cảm ơn Ji-su, trong khi Ji-su tỏ vẻ hơi cằn nhằn về sự hay quên của Min-su.",
+        "recentLineCount": 4,
+        "knownCharacters": [
+          "c01:Min-su",
+          "c02:Ji-su"
+        ]
+      },
+      "memoryUpdate": {
+        "scene_summary": "Min-su rủ Ji-su đi ăn bánh gạo cay sau giờ học. Ji-su đồng ý với điều kiện Min-su sẽ là người trả tiền, và Min-su đã chấp nhận lời đề nghị đó.",
+        "characters": [
+          {
+            "id": "c01",
+            "name": "Min-su",
+            "aliases": []
+          },
+          {
+            "id": "c02",
+            "name": "Ji-su",
+            "aliases": []
+          }
+        ],
+        "relationships": [
+          {
+            "speakerId": "c01",
+            "listenerId": "c02",
+            "self": "tớ",
+            "other": "cậu",
+            "relationship": "bạn bè"
+          },
+          {
+            "speakerId": "c02",
+            "listenerId": "c01",
+            "self": "Ji-su",
+            "other": "Min-su",
+            "relationship": "bạn bè"
+          }
+        ]
+      },
+      "metrics": {
+        "gtCount": 3,
+        "predCount": 3,
+        "detectRecall": 1,
+        "detectPrecision": 1,
+        "meanOcrSim": 1,
+        "meanTextIoU": 0.187,
+        "boxIoU50": 0,
+        "boxCenterHit": 1,
+        "orderAccuracy": 1,
+        "vietnameseOk": true,
+        "matched": [
+          {
+            "gt": "지수야, 방과 후에 떡볶이 먹을래?",
+            "original": "지수야, 방과 후에 떡볶이 먹을래?",
+            "translation": "Ji-su à, tan học xong mình đi ăn bánh gạo cay nhé?",
+            "textIoU": 0.326,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "좋아! 대신 네가 사는 거야!",
+            "original": "좋아! 대신 네가 사는 거야!",
+            "translation": "Được thôi! Nhưng mà cậu phải bao đấy nhé!",
+            "textIoU": 0.062,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "알았어, 약속할게!",
+            "original": "알았어, 약속할게!",
+            "translation": "Biết rồi, tớ hứa mà!",
+            "textIoU": 0.173,
+            "centerHit": true,
+            "ocrSim": 1
+          }
+        ],
+        "unmatchedGt": []
+      }
+    },
+    {
+      "lang": "zh",
+      "pageIndex": 1,
+      "pageId": "zh",
+      "requestId": "p5_zh_t3ay04_a1",
+      "imageBytes": 110196,
+      "httpStatus": 200,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "latencyMs": 12111,
+      "wallMs": 12258,
+      "usage": {
+        "inputTokens": 1004,
+        "outputTokens": 537,
+        "totalTokens": 1541,
+        "derivedNeurons": 24
+      },
+      "quota": {
+        "clientDailyUsed": 7,
+        "clientDailyLimit": 25,
+        "clientDailyRemaining": 18,
+        "clientRpmUsed": 3,
+        "rpmLimit": 6,
+        "maxConcurrent": 1,
+        "globalBudgetAvailable": true,
+        "globalBudgetPercentUsed": 7,
+        "resetAt": "2026-12-19T00:00:00.000Z"
+      },
+      "error": null,
+      "parseOk": true,
+      "parseError": null,
+      "contextIn": {
+        "sceneSummary": "",
+        "recentLineCount": 0,
+        "knownCharacters": []
+      },
+      "memoryUpdate": {
+        "scene_summary": "Ba năm sau tại Thanh Vân Sơn, một người đón chào sư huynh vừa trở về sau chuyến xuống núi và thông báo đã tìm thấy thanh kiếm.",
+        "characters": [],
+        "relationships": []
+      },
+      "metrics": {
+        "gtCount": 3,
+        "predCount": 3,
+        "detectRecall": 1,
+        "detectPrecision": 1,
+        "meanOcrSim": 1,
+        "meanTextIoU": 0.597,
+        "boxIoU50": 0.667,
+        "boxCenterHit": 1,
+        "orderAccuracy": 1,
+        "vietnameseOk": true,
+        "matched": [
+          {
+            "gt": "三年后，青云山。",
+            "original": "三年后，青云山。",
+            "translation": "Ba năm sau, tại Thanh Vân Sơn.",
+            "textIoU": 0.665,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "师兄，你终于回来了！",
+            "original": "师兄，你终于回来了!",
+            "translation": "Sư huynh, cuối cùng huynh cũng đã trở về rồi!",
+            "textIoU": 0.655,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "这次下山，我找到了那把剑。",
+            "original": "这次下山，我找到了那把剑。",
+            "translation": "Chuyến xuống núi lần này, ta đã tìm thấy thanh kiếm đó rồi.",
+            "textIoU": 0.47,
+            "centerHit": true,
+            "ocrSim": 1
+          }
+        ],
+        "unmatchedGt": []
+      }
+    },
+    {
+      "lang": "zh",
+      "pageIndex": 2,
+      "pageId": "zh-p2",
+      "requestId": "p5_zh_p2_t3ay04_a1",
+      "imageBytes": 112952,
+      "httpStatus": 200,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "latencyMs": 23159,
+      "wallMs": 23320,
+      "usage": {
+        "inputTokens": 1107,
+        "outputTokens": 606,
+        "totalTokens": 1713,
+        "derivedNeurons": 27
+      },
+      "quota": {
+        "clientDailyUsed": 8,
+        "clientDailyLimit": 25,
+        "clientDailyRemaining": 17,
+        "clientRpmUsed": 3,
+        "rpmLimit": 6,
+        "maxConcurrent": 1,
+        "globalBudgetAvailable": true,
+        "globalBudgetPercentUsed": 7,
+        "resetAt": "2026-12-19T00:00:00.000Z"
+      },
+      "error": null,
+      "parseOk": true,
+      "parseError": null,
+      "contextIn": {
+        "sceneSummary": "Ba năm sau tại Thanh Vân Sơn, một người đón chào sư huynh vừa trở về sau chuyến xuống núi và thông báo đã tìm thấy thanh kiếm.",
+        "recentLineCount": 3,
+        "knownCharacters": []
+      },
+      "memoryUpdate": {
+        "scene_summary": "Sư huynh và sư muội đang đứng trước thanh kiếm có hàn khí mạnh mẽ. Sư huynh xác nhận đó chính là Sương Nguyệt Kiếm, món đồ mà sư phụ đã dặn dò tìm kiếm trước khi bế quan.",
+        "characters": [],
+        "relationships": []
+      },
+      "metrics": {
+        "gtCount": 3,
+        "predCount": 3,
+        "detectRecall": 1,
+        "detectPrecision": 1,
+        "meanOcrSim": 0.974,
+        "meanTextIoU": 0.214,
+        "boxIoU50": 0,
+        "boxCenterHit": 1,
+        "orderAccuracy": 1,
+        "vietnameseOk": true,
+        "matched": [
+          {
+            "gt": "师妹，此剑寒气逼人，不可轻触。",
+            "original": "师妹, 此剑寒气逼人, 不可轻触。",
+            "translation": "Sư muội, hàn khí của thanh kiếm này rất đáng sợ, không được chạm vào tùy tiện.",
+            "textIoU": 0.181,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "师兄，这莫非就是传说中的霜月剑？",
+            "original": "师兄, 这莫非就是传说中的霜月剑?",
+            "translation": "Sư huynh, chẳng lẽ đây chính là Sương Nguyệt Kiếm trong truyền thuyết sao?",
+            "textIoU": 0.03,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "正是。师父闭关前曾托我寻回它。",
+            "original": "正是。师父闭关前曾托我寻找它。",
+            "translation": "Chính là nó. Trước khi bế quan, sư phụ đã giao phó cho ta tìm kiếm nó.",
+            "textIoU": 0.43,
+            "centerHit": true,
+            "ocrSim": 0.923
+          }
+        ],
+        "unmatchedGt": []
+      }
+    },
+    {
+      "lang": "zh",
+      "pageIndex": 3,
+      "pageId": "zh-p3",
+      "requestId": "p5_zh_p3_t3ay04_a1",
+      "imageBytes": 112444,
+      "httpStatus": 200,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "latencyMs": 21058,
+      "wallMs": 21220,
+      "usage": {
+        "inputTokens": 1180,
+        "outputTokens": 765,
+        "totalTokens": 1945,
+        "derivedNeurons": 32
+      },
+      "quota": {
+        "clientDailyUsed": 9,
+        "clientDailyLimit": 25,
+        "clientDailyRemaining": 16,
+        "clientRpmUsed": 3,
+        "rpmLimit": 6,
+        "maxConcurrent": 1,
+        "globalBudgetAvailable": true,
+        "globalBudgetPercentUsed": 7,
+        "resetAt": "2026-12-19T00:00:00.000Z"
+      },
+      "error": null,
+      "parseOk": true,
+      "parseError": null,
+      "contextIn": {
+        "sceneSummary": "Sư huynh và sư muội đang đứng trước thanh kiếm có hàn khí mạnh mẽ. Sư huynh xác nhận đó chính là Sương Nguyệt Kiếm, món đồ mà sư phụ đã dặn dò tìm kiếm trước khi bế quan.",
+        "recentLineCount": 4,
+        "knownCharacters": []
+      },
+      "memoryUpdate": {
+        "scene_summary": "Người của Ma giáo đã bắt đầu nhắm vào Thanh Vân Sơn. Sư muội khẳng định sẽ sát cánh chiến đấu cùng sư huynh, và cả hai quyết định sẽ đi gặp sư phụ ngay trong đêm.",
+        "characters": [
+          {
+            "id": "c01",
+            "name": "Sư huynh",
+            "aliases": []
+          },
+          {
+            "id": "c02",
+            "name": "Sư muội",
+            "aliases": []
+          }
+        ],
+        "relationships": [
+          {
+            "speakerId": "c01",
+            "listenerId": "c02",
+            "self": "Sư huynh",
+            "other": "Sư muội",
+            "relationship": "đồng môn"
+          },
+          {
+            "speakerId": "c02",
+            "listenerId": "c01",
+            "self": "Sư muội",
+            "other": "Sư huynh",
+            "relationship": "đồng môn"
+          }
+        ]
+      },
+      "metrics": {
+        "gtCount": 3,
+        "predCount": 3,
+        "detectRecall": 1,
+        "detectPrecision": 1,
+        "meanOcrSim": 0.967,
+        "meanTextIoU": 0.465,
+        "boxIoU50": 0.333,
+        "boxCenterHit": 1,
+        "orderAccuracy": 1,
+        "vietnameseOk": true,
+        "matched": [
+          {
+            "gt": "魔教的人已经盯上青云山了。",
+            "original": "魔教的人已经盯上青云山了。",
+            "translation": "Người của Ma giáo đã nhắm vào Thanh Vân Sơn rồi.",
+            "textIoU": 0.38,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "师兄放心，我定与你并肩作战！",
+            "original": "师兄放心, 我定与你并肩作战!",
+            "translation": "Sư huynh yên tâm, muội nhất định sẽ kề vai chiến đấu cùng huynh!",
+            "textIoU": 0.522,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "好，今夜我们便去见师父。",
+            "original": "好, 今夜我们就去见师父。",
+            "translation": "Được, ngay đêm nay chúng ta sẽ đi gặp sư phụ.",
+            "textIoU": 0.494,
+            "centerHit": true,
+            "ocrSim": 0.9
+          }
+        ],
+        "unmatchedGt": []
+      }
+    },
+    {
+      "lang": "en",
+      "pageIndex": 1,
+      "pageId": "en",
+      "requestId": "p5_en_t3ay04_a1",
+      "imageBytes": 111975,
+      "httpStatus": 200,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "latencyMs": 12655,
+      "wallMs": 12779,
+      "usage": {
+        "inputTokens": 992,
+        "outputTokens": 507,
+        "totalTokens": 1499,
+        "derivedNeurons": 23
+      },
+      "quota": {
+        "clientDailyUsed": 10,
+        "clientDailyLimit": 25,
+        "clientDailyRemaining": 15,
+        "clientRpmUsed": 3,
+        "rpmLimit": 6,
+        "maxConcurrent": 1,
+        "globalBudgetAvailable": true,
+        "globalBudgetPercentUsed": 8,
+        "resetAt": "2026-12-19T00:00:00.000Z"
+      },
+      "error": null,
+      "parseOk": true,
+      "parseError": null,
+      "contextIn": {
+        "sceneSummary": "",
+        "recentLineCount": 0,
+        "knownCharacters": []
+      },
+      "memoryUpdate": {
+        "scene_summary": "Bối cảnh chuyển đến một ngọn hải đăng cũ. Một nhân vật đang hoảng loạn ngăn cản việc mở cửa, nhưng dường như đã quá muộn vì một thứ gì đó đã thức tỉnh.",
+        "characters": [],
+        "relationships": []
+      },
+      "metrics": {
+        "gtCount": 3,
+        "predCount": 3,
+        "detectRecall": 1,
+        "detectPrecision": 1,
+        "meanOcrSim": 1,
+        "meanTextIoU": 0.641,
+        "boxIoU50": 1,
+        "boxCenterHit": 1,
+        "orderAccuracy": 1,
+        "vietnameseOk": true,
+        "matched": [
+          {
+            "gt": "Meanwhile, at the old lighthouse...",
+            "original": "Meanwhile, at the old lighthouse...",
+            "translation": "Trong khi đó, tại ngọn hải đăng cũ...",
+            "textIoU": 0.66,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "Wait! Don't open that door!",
+            "original": "Wait! Don't open that door!",
+            "translation": "Chờ đã! Đừng mở cánh cửa đó!",
+            "textIoU": 0.539,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "Too late... it's already awake.",
+            "original": "Too late... it's already awake.",
+            "translation": "Muộn rồi... nó đã tỉnh giấc rồi.",
+            "textIoU": 0.724,
+            "centerHit": true,
+            "ocrSim": 1
+          }
+        ],
+        "unmatchedGt": []
+      }
+    },
+    {
+      "lang": "en",
+      "pageIndex": 2,
+      "pageId": "en-p2",
+      "requestId": "p5_en_p2_t3ay04_a1",
+      "imageBytes": 111523,
+      "httpStatus": 200,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "latencyMs": 52245,
+      "wallMs": 52403,
+      "usage": {
+        "inputTokens": 1101,
+        "outputTokens": 721,
+        "totalTokens": 1822,
+        "derivedNeurons": 30
+      },
+      "quota": {
+        "clientDailyUsed": 11,
+        "clientDailyLimit": 25,
+        "clientDailyRemaining": 14,
+        "clientRpmUsed": 1,
+        "rpmLimit": 6,
+        "maxConcurrent": 1,
+        "globalBudgetAvailable": true,
+        "globalBudgetPercentUsed": 8,
+        "resetAt": "2026-12-19T00:00:00.000Z"
+      },
+      "error": null,
+      "parseOk": true,
+      "parseError": null,
+      "contextIn": {
+        "sceneSummary": "Bối cảnh chuyển đến một ngọn hải đăng cũ. Một nhân vật đang hoảng loạn ngăn cản việc mở cửa, nhưng dường như đã quá muộn vì một thứ gì đó đã thức tỉnh.",
+        "recentLineCount": 3,
+        "knownCharacters": []
+      },
+      "memoryUpdate": {
+        "scene_summary": "Trong sự hỗn loạn tại ngọn hải đăng, Marcus yêu cầu Elena cầm đèn lồng chạy thoát, nhưng Elena kiên quyết không bỏ mặc anh. Tình hình trở nên nguy cấp hơn khi cầu thang bắt đầu đổ sập.",
+        "characters": [
+          {
+            "id": "Marcus",
+            "name": "Marcus",
+            "aliases": []
+          },
+          {
+            "id": "Elena",
+            "name": "Elena",
+            "aliases": []
+          }
+        ],
+        "relationships": [
+          {
+            "speakerId": "Marcus",
+            "listenerId": "Elena",
+            "self": "Marcus",
+            "other": "Elena",
+            "relationship": "companions"
+          },
+          {
+            "speakerId": "Elena",
+            "listenerId": "Marcus",
+            "self": "Elena",
+            "other": "Marcus",
+            "relationship": "companions"
+          }
+        ]
+      },
+      "metrics": {
+        "gtCount": 3,
+        "predCount": 3,
+        "detectRecall": 1,
+        "detectPrecision": 1,
+        "meanOcrSim": 1,
+        "meanTextIoU": 0.597,
+        "boxIoU50": 1,
+        "boxCenterHit": 1,
+        "orderAccuracy": 1,
+        "vietnameseOk": true,
+        "matched": [
+          {
+            "gt": "Elena, grab the lantern and run!",
+            "original": "Elena, grab the lantern and run!",
+            "translation": "Elena, cầm lấy đèn lồng rồi chạy mau!",
+            "textIoU": 0.612,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "No, Marcus! I'm not leaving you here!",
+            "original": "No, Marcus! I'm not leaving you here!",
+            "translation": "Không, Marcus! Em không bỏ anh lại đây đâu!",
+            "textIoU": 0.543,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "The stairs are collapsing! Move!",
+            "original": "The stairs are collapsing! Move!",
+            "translation": "Cầu thang đang sập kìa! Mau di chuyển đi!",
+            "textIoU": 0.637,
+            "centerHit": true,
+            "ocrSim": 1
+          }
+        ],
+        "unmatchedGt": []
+      }
+    },
+    {
+      "lang": "en",
+      "pageIndex": 3,
+      "pageId": "en-p3",
+      "requestId": "p5_en_p3_t3ay04_a1",
+      "imageBytes": 110522,
+      "httpStatus": 200,
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "latencyMs": 51623,
+      "wallMs": 51797,
+      "usage": {
+        "inputTokens": 1195,
+        "outputTokens": 719,
+        "totalTokens": 1914,
+        "derivedNeurons": 31
+      },
+      "quota": {
+        "clientDailyUsed": 12,
+        "clientDailyLimit": 25,
+        "clientDailyRemaining": 13,
+        "clientRpmUsed": 1,
+        "rpmLimit": 6,
+        "maxConcurrent": 1,
+        "globalBudgetAvailable": true,
+        "globalBudgetPercentUsed": 8,
+        "resetAt": "2026-12-19T00:00:00.000Z"
+      },
+      "error": null,
+      "parseOk": true,
+      "parseError": null,
+      "contextIn": {
+        "sceneSummary": "Trong sự hỗn loạn tại ngọn hải đăng, Marcus yêu cầu Elena cầm đèn lồng chạy thoát, nhưng Elena kiên quyết không bỏ mặc anh. Tình hình trở nên nguy cấp hơn khi cầu thang bắt đầu đổ sập.",
+        "recentLineCount": 4,
+        "knownCharacters": [
+          "Marcus:Marcus",
+          "Elena:Elena"
+        ]
+      },
+      "memoryUpdate": {
+        "scene_summary": "Elena phát hiện ra ánh sáng có thể gây đau đớn cho thực thể, trong khi Marcus cố gắng tận dụng cơ hội đó để phong ấn cánh cổng.",
+        "characters": [
+          {
+            "id": "c01",
+            "name": "Marcus",
+            "aliases": []
+          },
+          {
+            "id": "c02",
+            "name": "Elena",
+            "aliases": []
+          }
+        ],
+        "relationships": [
+          {
+            "speakerId": "c01",
+            "listenerId": "c02",
+            "self": "Marcus",
+            "other": "Elena",
+            "relationship": "companions"
+          },
+          {
+            "speakerId": "c02",
+            "listenerId": "c01",
+            "self": "Elena",
+            "other": "Marcus",
+            "relationship": "companions"
+          }
+        ]
+      },
+      "metrics": {
+        "gtCount": 3,
+        "predCount": 3,
+        "detectRecall": 1,
+        "detectPrecision": 1,
+        "meanOcrSim": 1,
+        "meanTextIoU": 0.591,
+        "boxIoU50": 0.667,
+        "boxCenterHit": 1,
+        "orderAccuracy": 1,
+        "vietnameseOk": true,
+        "matched": [
+          {
+            "gt": "Marcus, look—the light hurts it!",
+            "original": "Marcus, look—the light hurts it!",
+            "translation": "Marcus, nhìn kìa—ánh sáng làm nó đau đấy!",
+            "textIoU": 0.711,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "Keep shining it! I'll seal the gate!",
+            "original": "Keep shining it! I'll seal the gate!",
+            "translation": "Cứ tiếp tục chiếu sáng đi! Marcus sẽ phong ấn cánh cổng!",
+            "textIoU": 0.342,
+            "centerHit": true,
+            "ocrSim": 1
+          },
+          {
+            "gt": "Just one more second... got it!",
+            "original": "Just one more second... got it!",
+            "translation": "Chỉ một giây nữa thôi... được rồi!",
+            "textIoU": 0.718,
+            "centerHit": true,
+            "ocrSim": 1
+          }
+        ],
+        "unmatchedGt": []
+      }
+    }
+  ]
+}

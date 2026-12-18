@@ -1,0 +1,1057 @@
+export const MAX_SUMMARY_CHARS = 420;
+export const MAX_RECENT_LINES = 4;
+
+/**
+ * Stable deterministic JSON serializer (sorted object keys) for cache/context hashing.
+ */
+export function stableStringify(value) {
+  if (value === null || value === undefined) return 'null';
+  if (typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) {
+    return `[${value.map((v) => stableStringify(v)).join(',')}]`;
+  }
+  const keys = Object.keys(value).sort();
+  const pairs = keys.map((k) => `${JSON.stringify(k)}:${stableStringify(value[k])}`);
+  return `{${pairs.join(',')}}`;
+}
+
+/**
+ * SHA-256 hex digest using standard WebCrypto (works in Chrome MV3 Service Worker & Node 22+).
+ */
+export async function sha256Hex(input) {
+  const data =
+    typeof input === 'string'
+      ? new TextEncoder().encode(input)
+      : input instanceof Uint8Array
+        ? input
+        : new Uint8Array(input);
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+/**
+ * Infers seriesId & chapterId from common comic URL patterns.
+ * Falls back to document-scoped ID if ambiguous so different stories never mix.
+ */
+export function deriveScopeIds(urlString) {
+  try {
+    const u = new URL(urlString);
+    const host = u.host.toLowerCase();
+    const segments = u.pathname.split('/').filter(Boolean);
+
+    // Match explicit chapter segment: chapter-39, chap-12, ch-5, ep-10, episode-4, c12
+    const chapterIdx = segments.findIndex((seg) =>
+      /^(?:chapter|chap|ch|episode|ep|chuong|c)[-_.]?(\d+(?:\.\d+)?)$/i.test(seg)
+    );
+
+    if (chapterIdx >= 1) {
+      const chSeg = segments[chapterIdx];
+      const match = chSeg.match(/(\d+(?:\.\d+)?)/);
+      const chapterNumber = match ? Number(match[1]) : null;
+      const seriesPath = segments.slice(0, chapterIdx).join('/');
+      return {
+        seriesId: `${host}/${seriesPath}`,
+        chapterId: chSeg.toLowerCase(),
+        chapterNumber,
+        isScopedToDocument: false
+      };
+    }
+
+    // Match query param chapter_no / episode_no (e.g. Webtoons)
+    const epParam = u.searchParams.get('episode_no') || u.searchParams.get('chapter');
+    const titleParam = u.searchParams.get('title_no') || u.searchParams.get('manga');
+    if (epParam && (titleParam || segments.length >= 2)) {
+      const seriesPart = titleParam ? `title-${titleParam}` : segments.slice(0, 2).join('/');
+      const num = Number(epParam);
+      return {
+        seriesId: `${host}/${seriesPart}`,
+        chapterId: `ep-${epParam}`,
+        chapterNumber: Number.isFinite(num) ? num : null,
+        isScopedToDocument: false
+      };
+    }
+
+    // Ambiguous URL -> isolate to current document scope so stories never mix
+    const docScope = `doc:${host}${u.pathname}${u.search}`;
+    return {
+      seriesId: docScope,
+      chapterId: 'doc',
+      chapterNumber: null,
+      isScopedToDocument: true
+    };
+  } catch {
+    return {
+      seriesId: 'doc:unknown',
+      chapterId: 'doc',
+      chapterNumber: null,
+      isScopedToDocument: true
+    };
+  }
+}
+
+export function createEmptySeriesMemory(seriesId) {
+  return {
+    seriesId,
+    glossaryVersion: 1,
+    timelineVersion: 1,
+    direction: 'auto', // 'auto' | 'rtl' | 'ltr'
+    stylePreset: 'auto',
+    characters: [], // Layer 1: { id, name, aliases: [], locked: false }
+    relationships: [], // Layer 2: { speakerId, listenerId, self, other, relationship, locked: false }
+    terms: [], // { source, target, locked: false }
+    updatedAt: Date.now()
+  };
+}
+
+export function createEmptyChapterState(seriesId, chapterId, chapterNumber = null) {
+  return {
+    key: `${seriesId}::${chapterId}`,
+    seriesId,
+    chapterId,
+    chapterNumber,
+    snapshotsByPage: {}, // pageIndex -> { preContextHash, postContextHash, sceneSummary, recentLines, missingContext, needsReview, updatedAt }
+    lastMainPageIndex: -1,
+    updatedAt: Date.now()
+  };
+}
+
+/**
+ * Layer 3 (Scene Memory): holds ephemeral scene tone/emotion overrides that NEVER mutate long-term memory.
+ */
+export function createSceneMemory({ sceneSummary = '', recentLines = [], sceneOverrides = [] } = {}) {
+  return {
+    sceneSummary: String(sceneSummary || ''),
+    recentLines: Array.isArray(recentLines) ? recentLines.slice(-MAX_RECENT_LINES) : [],
+    sceneOverrides: Array.isArray(sceneOverrides) ? [...sceneOverrides] : []
+  };
+}
+
+/**
+ * Compares two timeline points (chapterOrder, pageIndex, bubbleOrder).
+ * Returns < 0 if a < b, 0 if equal, > 0 if a > b.
+ */
+export function compareTimelinePoints(a, b) {
+  const chA = Number(a?.chapterOrder ?? 0);
+  const chB = Number(b?.chapterOrder ?? 0);
+  if (chA !== chB) return chA - chB;
+
+  const pgA = Number(a?.pageIndex ?? 0);
+  const pgB = Number(b?.pageIndex ?? 0);
+  if (pgA !== pgB) return pgA - pgB;
+
+  const bbA = Number(a?.bubbleOrder ?? 0);
+  const bbB = Number(b?.bubbleOrder ?? 0);
+  return bbA - bbB;
+}
+
+/**
+ * Layer 4 (Timeline Memory): canonical RelationEvent factory keyed by
+ * (seriesId, chapterOrder, pageIndex, bubbleOrder, version) with deterministic dedupKey.
+ */
+export function createRelationEvent({
+  seriesId = '',
+  chapterOrder = 0,
+  pageIndex = 0,
+  bubbleOrder = 1,
+  speakerId,
+  listenerId,
+  self,
+  other,
+  relationship = '',
+  status = 'verified',
+  evidence = null,
+  version = 1,
+  effective = true,
+  eventId = null
+}) {
+  const ch = Number.isFinite(Number(chapterOrder)) ? Number(chapterOrder) : 0;
+  const pg = Number.isFinite(Number(pageIndex)) ? Number(pageIndex) : 0;
+  const bb = Number.isFinite(Number(bubbleOrder)) ? Number(bubbleOrder) : 1;
+  const ver = Number.isFinite(Number(version)) ? Number(version) : 1;
+  const sId = String(speakerId || '').trim();
+  const lId = String(listenerId || '').trim();
+  const selfP = String(self || '').trim();
+  const otherP = String(other || '').trim();
+
+  const pairKey = `${seriesId}::${sId}->${lId}`;
+  const dedupKey = `${seriesId}::${ch}::${pg}::${bb}::${sId}->${lId}::${selfP.toLowerCase()}/${otherP.toLowerCase()}`;
+  const canonicalId = eventId || `${seriesId}::ch${ch}::p${pg}::b${bb}::${sId}->${lId}`;
+
+  return {
+    eventId: canonicalId,
+    dedupKey,
+    seriesId: String(seriesId || ''),
+    chapterKey: `${seriesId}::ch${ch}`,
+    pairKey,
+    chapterOrder: ch,
+    pageIndex: pg,
+    bubbleOrder: bb,
+    speakerId: sId,
+    listenerId: lId,
+    self: selfP,
+    other: otherP,
+    relationship: String(relationship || '').trim(),
+    status, // 'verified' | 'invalidated'
+    evidence: evidence || null,
+    version: ver,
+    effective: Boolean(effective),
+    createdAt: Date.now()
+  };
+}
+
+function normalizeTimelinePoint(pt, defaultBubbleOrder = 1) {
+  if (!pt || typeof pt !== 'object') return null;
+  if (pt.chapterOrder === undefined && pt.pageIndex === undefined && pt.bubbleOrder === undefined) {
+    return null;
+  }
+  return {
+    chapterOrder: Number.isFinite(Number(pt.chapterOrder)) ? Number(pt.chapterOrder) : 0,
+    pageIndex: Number.isFinite(Number(pt.pageIndex)) ? Number(pt.pageIndex) : 0,
+    bubbleOrder: Number.isFinite(Number(pt.bubbleOrder)) ? Number(pt.bubbleOrder) : defaultBubbleOrder
+  };
+}
+
+function normalizeDatedEntry(raw, fallbackPoint = null) {
+  if (typeof raw === 'string') {
+    const value = raw.trim();
+    if (!value) return null;
+    const pt = normalizeTimelinePoint(fallbackPoint);
+    return pt ? { value, revealedAt: pt } : { value, revealedAt: null };
+  }
+  if (raw && typeof raw === 'object') {
+    const value = typeof raw.value === 'string' ? raw.value.trim() : '';
+    if (!value) return null;
+    const pt = normalizeTimelinePoint(raw.revealedAt || raw.firstSeen || fallbackPoint);
+    return {
+      value,
+      revealedAt: pt,
+      ...(raw.locked ? { locked: true } : {})
+    };
+  }
+  return null;
+}
+
+function isRevealedAtOrBefore(point, target, locked = false) {
+  if (locked) return true;
+  const normPt = normalizeTimelinePoint(point, 1);
+  if (!normPt) return true;
+  return compareTimelinePoints(normPt, target) <= 0;
+}
+
+function mergeDatedEntries(existingList, incomingList, fallbackPoint, excludeNormValue = null) {
+  const byNorm = new Map();
+  const upsert = (raw, pt) => {
+    const entry = normalizeDatedEntry(raw, pt);
+    if (!entry) return;
+    const k = normName(entry.value);
+    if (!k || (excludeNormValue && k === excludeNormValue)) return;
+    const prev = byNorm.get(k);
+    if (!prev) {
+      byNorm.set(k, entry);
+      return;
+    }
+    const mergedLocked = Boolean(prev.locked || entry.locked);
+    let earliest = prev.revealedAt;
+    if (!earliest || !entry.revealedAt) {
+      earliest = null; // undated/global visibility is strictly earlier than a future reveal
+    } else if (compareTimelinePoints(entry.revealedAt, earliest) < 0) {
+      earliest = entry.revealedAt;
+    }
+    byNorm.set(k, {
+      value: prev.value,
+      revealedAt: earliest,
+      ...(mergedLocked ? { locked: true } : {})
+    });
+  };
+
+  for (const item of Array.isArray(existingList) ? existingList : []) {
+    upsert(item, null);
+  }
+  for (const item of Array.isArray(incomingList) ? incomingList : []) {
+    upsert(item, fallbackPoint);
+  }
+
+  return [...byNorm.values()].map((entry) =>
+    entry.revealedAt || entry.locked ? entry : entry.value
+  );
+}
+
+function resolveCharacterAtTarget(ch, target) {
+  if (!ch || !ch.id) return null;
+  const locked = Boolean(ch.locked);
+
+  // Exclude characters first introduced strictly after target unless user-locked
+  if (!isRevealedAtOrBefore(ch.firstSeen, target, locked)) {
+    return null;
+  }
+
+  // Resolve visible nameHistory entries <= target
+  const rawNameHistory = Array.isArray(ch.nameHistory) && ch.nameHistory.length > 0
+    ? ch.nameHistory
+    : ch.name
+      ? [{ value: ch.name, revealedAt: ch.firstSeen || null, locked }]
+      : [];
+
+  const visibleNames = rawNameHistory
+    .map((entry) => normalizeDatedEntry(entry, ch.firstSeen || null))
+    .filter((entry) => entry && isRevealedAtOrBefore(entry.revealedAt, target, locked || Boolean(entry.locked)))
+    .sort((a, b) => {
+      if (!a.revealedAt && !b.revealedAt) return 0;
+      if (!a.revealedAt) return -1;
+      if (!b.revealedAt) return 1;
+      return compareTimelinePoints(a.revealedAt, b.revealedAt);
+    });
+
+  const resolvedName = locked
+    ? String(ch.name || '').trim()
+    : (visibleNames[0]?.value || (!ch.firstSeen ? String(ch.name || '').trim() : ''));
+  if (!resolvedName) return null;
+
+  const resolvedNameNorm = normName(resolvedName);
+  const aliasSet = new Map();
+  const addVisibleAlias = (entry) => {
+    if (!entry) return;
+    if (!isRevealedAtOrBefore(entry.revealedAt, target, locked || Boolean(entry.locked))) return;
+    const k = normName(entry.value);
+    if (!k || k === resolvedNameNorm) return;
+    if (!aliasSet.has(k)) aliasSet.set(k, entry.value);
+  };
+
+  // Secondary visible names from nameHistory (e.g. real name revealed at Ch 80, only visible >= Ch 80)
+  for (const vn of visibleNames.slice(1)) {
+    addVisibleAlias(vn);
+  }
+  for (const rawAlias of Array.isArray(ch.aliases) ? ch.aliases : []) {
+    addVisibleAlias(normalizeDatedEntry(rawAlias, null));
+  }
+
+  const rawRoles = Array.isArray(ch.roleHistory)
+    ? ch.roleHistory
+    : ch.role
+      ? [{ value: ch.role, revealedAt: ch.roleRevealedAt || ch.firstSeen || null, locked }]
+      : [];
+  const visibleRoles = rawRoles
+    .map((entry) => normalizeDatedEntry(entry, ch.firstSeen || null))
+    .filter((entry) => entry && isRevealedAtOrBefore(entry.revealedAt, target, locked || Boolean(entry.locked)))
+    .sort((a, b) => {
+      if (!a.revealedAt && !b.revealedAt) return 0;
+      if (!a.revealedAt) return -1;
+      if (!b.revealedAt) return 1;
+      return compareTimelinePoints(a.revealedAt, b.revealedAt);
+    });
+  const resolvedRole = visibleRoles.length > 0 ? visibleRoles[visibleRoles.length - 1].value : '';
+
+  const visibleFacts = [];
+  const seenFacts = new Set();
+  for (const rawFact of Array.isArray(ch.facts) ? ch.facts : []) {
+    const entry = normalizeDatedEntry(rawFact, null);
+    if (!entry || !isRevealedAtOrBefore(entry.revealedAt, target, locked || Boolean(entry.locked))) continue;
+    const k = normName(entry.value);
+    if (!k || seenFacts.has(k)) continue;
+    seenFacts.add(k);
+    visibleFacts.push(entry.value);
+  }
+
+  return {
+    id: ch.id,
+    name: resolvedName,
+    aliases: [...aliasSet.values()],
+    ...(resolvedRole ? { role: resolvedRole } : {}),
+    ...(visibleFacts.length > 0 ? { facts: visibleFacts } : {}),
+    locked
+  };
+}
+
+/**
+ * Resolves the exact story state at (chapterOrder, pageIndex, bubbleOrder) without leaking
+ * any future events, future characters, future aliases/identities, or same-page future events.
+ * - Defaults `bubbleOrder` to `0` (strictly BEFORE bubble 1 on `(chapterOrder, pageIndex)` = pre-page state).
+ * - Starts from nearest valid prior snapshot strictly <= target (if provided and version-compatible).
+ * - Replays verified RelationEvents strictly <= target in chronological order.
+ * - Filters Character Memory (`firstSeen`, `nameHistory`, `aliases`, `roleHistory`, `facts`) strictly <= target.
+ * - Always enforces user-locked characters, relationships, and terms with top priority.
+ */
+export function resolveTimelineStateAt({
+  seriesMemory = null,
+  events = [],
+  snapshots = [],
+  chapterOrder = 0,
+  pageIndex = 0,
+  bubbleOrder = 0
+} = {}) {
+  const target = {
+    chapterOrder: Number(chapterOrder) || 0,
+    pageIndex: Number(pageIndex) || 0,
+    bubbleOrder: Number.isFinite(Number(bubbleOrder)) ? Number(bubbleOrder) : 0
+  };
+
+  const base = seriesMemory || createEmptySeriesMemory('');
+  const glossaryVersion = base.glossaryVersion || 1;
+  const timelineVersion = base.timelineVersion || 1;
+
+  // Find nearest valid prior snapshot strictly <= target with matching glossaryVersion
+  let bestSnap = null;
+  if (Array.isArray(snapshots)) {
+    for (const snap of snapshots) {
+      if (!snap || snap.invalidated || snap.needsReview) continue;
+      if (snap.glossaryVersion && snap.glossaryVersion !== glossaryVersion) continue;
+      if (compareTimelinePoints(snap, target) <= 0) {
+        if (!bestSnap || compareTimelinePoints(snap, bestSnap) > 0) {
+          bestSnap = snap;
+        }
+      }
+    }
+  }
+
+  const relMap = new Map();
+  const lockedRelationships = [];
+  const legacyUnverifiedRelationships = [];
+
+  // Seed from snapshot relationships if available
+  if (bestSnap && Array.isArray(bestSnap.relationships)) {
+    for (const r of bestSnap.relationships) {
+      if (r?.speakerId && r?.listenerId) {
+        relMap.set(`${r.speakerId}->${r.listenerId}`, { ...r });
+      }
+    }
+  }
+
+  // Separate user locks vs legacy unverified unlocked relationships on seriesMemory
+  for (const r of base.relationships || []) {
+    if (!r?.speakerId || !r?.listenerId) continue;
+    const key = `${r.speakerId}->${r.listenerId}`;
+    if (r.locked) {
+      lockedRelationships.push({ ...r });
+    } else if (r.chapterOrder === undefined || r.chapterOrder === null) {
+      legacyUnverifiedRelationships.push({ ...r, unverifiedLegacy: true });
+    } else if (compareTimelinePoints(r, target) <= 0) {
+      if (!bestSnap || compareTimelinePoints(r, bestSnap) > 0) {
+        relMap.set(key, { ...r });
+      }
+    }
+  }
+
+  // Replay verified RelationEvents strictly <= target (and > bestSnap if snapshot used)
+  const eligibleEvents = (Array.isArray(events) ? events : [])
+    .filter((ev) => {
+      if (!ev || ev.status !== 'verified' || ev.effective === false) return false;
+      if (base.seriesId && ev.seriesId && ev.seriesId !== base.seriesId) return false;
+      if (compareTimelinePoints(ev, target) > 0) return false;
+      if (bestSnap && compareTimelinePoints(ev, bestSnap) <= 0) return false;
+      return true;
+    })
+    .sort((a, b) => compareTimelinePoints(a, b) || (Number(a.version || 1) - Number(b.version || 1)));
+
+  for (const ev of eligibleEvents) {
+    const key = `${ev.speakerId}->${ev.listenerId}`;
+    relMap.set(key, {
+      speakerId: ev.speakerId,
+      listenerId: ev.listenerId,
+      self: ev.self,
+      other: ev.other,
+      relationship: ev.relationship || '',
+      locked: false,
+      chapterOrder: ev.chapterOrder,
+      pageIndex: ev.pageIndex,
+      bubbleOrder: ev.bubbleOrder,
+      eventId: ev.eventId
+    });
+  }
+
+  // User-locked relationships ALWAYS override replayed model events
+  for (const locked of lockedRelationships) {
+    relMap.set(`${locked.speakerId}->${locked.listenerId}`, { ...locked });
+  }
+
+  // Filter characters, names, aliases, roles, and facts strictly <= target (zero future identity spoilers!)
+  const resolvedCharacters = Array.isArray(base.characters)
+    ? base.characters.map((c) => resolveCharacterAtTarget(c, target)).filter(Boolean)
+    : [];
+
+  return {
+    seriesId: base.seriesId,
+    glossaryVersion,
+    timelineVersion,
+    direction: base.direction || 'auto',
+    stylePreset: base.stylePreset || 'auto',
+    characters: resolvedCharacters,
+    relationships: [...relMap.values()],
+    lockedRelationships,
+    legacyUnverifiedRelationships,
+    terms: Array.isArray(base.terms) ? base.terms.map((t) => ({ ...t })) : [],
+    appliedEventCount: eligibleEvents.length,
+    resolvedAt: target
+  };
+}
+
+/** Pre-page story state strictly BEFORE bubble 1 on `(chapterOrder, pageIndex)`. */
+export function resolvePrePageTimelineState({
+  seriesMemory = null,
+  events = [],
+  snapshots = [],
+  chapterOrder = 0,
+  pageIndex = 0
+} = {}) {
+  return resolveTimelineStateAt({
+    seriesMemory,
+    events,
+    snapshots,
+    chapterOrder,
+    pageIndex,
+    bubbleOrder: 0
+  });
+}
+
+/** Intra-page story state strictly BEFORE `bubbleOrder` on `(chapterOrder, pageIndex)`. */
+export function resolveBeforeBubbleTimelineState({
+  seriesMemory = null,
+  events = [],
+  snapshots = [],
+  chapterOrder = 0,
+  pageIndex = 0,
+  bubbleOrder = 1
+} = {}) {
+  return resolveTimelineStateAt({
+    seriesMemory,
+    events,
+    snapshots,
+    chapterOrder,
+    pageIndex,
+    bubbleOrder: Math.max(0, Number(bubbleOrder) - 1)
+  });
+}
+
+/** Post-page story state AFTER all bubbles on `(chapterOrder, pageIndex)`. */
+export function resolvePostPageTimelineState({
+  seriesMemory = null,
+  events = [],
+  snapshots = [],
+  chapterOrder = 0,
+  pageIndex = 0
+} = {}) {
+  return resolveTimelineStateAt({
+    seriesMemory,
+    events,
+    snapshots,
+    chapterOrder,
+    pageIndex,
+    bubbleOrder: Number.MAX_SAFE_INTEGER
+  });
+}
+
+/**
+ * Invalidates downstream timeline events and snapshots from `fromPoint` onward
+ * (for Glossary edits, re-translation, or flashback correction) without mutating earlier points.
+ */
+export function invalidateTimelineFrom({ events = [], snapshots = [], fromPoint, inclusive = false } = {}) {
+  const isAffected = (pt) => {
+    const cmp = compareTimelinePoints(pt, fromPoint);
+    return inclusive ? cmp >= 0 : cmp > 0;
+  };
+
+  const activeEvents = [];
+  const invalidatedEvents = [];
+  for (const ev of Array.isArray(events) ? events : []) {
+    if (isAffected(ev)) {
+      invalidatedEvents.push({ ...ev, status: 'invalidated', effective: false, needsReview: true });
+    } else {
+      activeEvents.push({ ...ev });
+    }
+  }
+
+  const nextSnapshots = (Array.isArray(snapshots) ? snapshots : []).map((snap) =>
+    isAffected(snap) ? { ...snap, needsReview: true, invalidated: true } : { ...snap }
+  );
+
+  return {
+    activeEvents,
+    invalidatedEvents,
+    snapshots: nextSnapshots
+  };
+}
+
+function normName(s) {
+  return String(s || '')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Merges model-emitted memory_update into SeriesMemory.
+ * - Character Memory: matches strictly by stable `id`, NEVER merges distinct IDs just by duplicate name.
+ * - Stamps timeline metadata (`firstSeen`, `nameHistory`, dated `aliases`, `roleHistory`, `facts`)
+ *   when `timelinePoint` is supplied so re-reading earlier chapters NEVER leaks future reveals!
+ * - Never overwrites locked characters or locked directed relationships.
+ * - Never lets model set `locked: true`.
+ * - Ignores `unknown` speakers/listeners for long-term relationships.
+ * - Keeps A -> B completely independent from B -> A.
+ */
+export function mergeSeriesMemory(existingSeries, memoryUpdate, timelinePoint = null) {
+  const base = existingSeries
+    ? structuredClone(existingSeries)
+    : createEmptySeriesMemory('doc:unknown');
+
+  if (!base.timelineVersion) base.timelineVersion = 1;
+
+  if (!memoryUpdate || typeof memoryUpdate !== 'object') {
+    return base;
+  }
+
+  const effectivePoint = normalizeTimelinePoint(timelinePoint || memoryUpdate.timelinePoint, 1);
+  const charById = new Map(base.characters.map((c) => [c.id, c]));
+
+  if (Array.isArray(memoryUpdate.characters)) {
+    for (const inc of memoryUpdate.characters) {
+      if (!inc || !inc.id || inc.id === 'unknown' || !inc.name?.trim()) continue;
+      const incomingId = inc.id.trim();
+      const incomingName = inc.name.trim();
+      const incPoint = normalizeTimelinePoint(inc.firstSeen || inc.revealedAt || effectivePoint, 1);
+      const incomingAliases = Array.isArray(inc.aliases) ? inc.aliases : [];
+      const incomingRoles = [
+        ...(typeof inc.role === 'string' && inc.role.trim()
+          ? [{ value: inc.role.trim(), revealedAt: inc.roleRevealedAt || incPoint }]
+          : []),
+        ...(Array.isArray(inc.roleHistory) ? inc.roleHistory : [])
+      ];
+      const incomingFacts = Array.isArray(inc.facts) ? inc.facts : [];
+
+      // Match strictly by stable ID — never merge distinct characters just by duplicate display name
+      const existing = charById.get(incomingId);
+      if (existing) {
+        if (existing.locked) {
+          // Locked character: keep name & locked state strictly untouched
+          continue;
+        }
+        // Pull firstSeen earlier if an earlier chapter was visited after a later one
+        if (incPoint) {
+          const prevFirst = normalizeTimelinePoint(existing.firstSeen, 1);
+          if (prevFirst && compareTimelinePoints(incPoint, prevFirst) < 0) {
+            existing.firstSeen = incPoint;
+          }
+        }
+        const seedHistory = Array.isArray(existing.nameHistory) && existing.nameHistory.length > 0
+          ? existing.nameHistory
+          : [{ value: existing.name, revealedAt: normalizeTimelinePoint(existing.firstSeen, 1) }];
+        existing.nameHistory = mergeDatedEntries(
+          seedHistory,
+          [{ value: incomingName, revealedAt: incPoint }],
+          incPoint
+        );
+
+        const extraAliases = [];
+        if (normName(incomingName) !== normName(existing.name)) {
+          extraAliases.push(incPoint ? { value: incomingName, revealedAt: incPoint } : incomingName);
+        }
+        for (const a of incomingAliases) {
+          extraAliases.push(a);
+        }
+        existing.aliases = mergeDatedEntries(
+          existing.aliases || [],
+          extraAliases,
+          incPoint,
+          normName(existing.name)
+        );
+
+        if (incomingRoles.length > 0) {
+          const prevRoles = Array.isArray(existing.roleHistory)
+            ? existing.roleHistory
+            : existing.role
+              ? [{ value: existing.role, revealedAt: normalizeTimelinePoint(existing.firstSeen, 1) }]
+              : [];
+          existing.roleHistory = mergeDatedEntries(prevRoles, incomingRoles, incPoint);
+        }
+        if (incomingFacts.length > 0) {
+          existing.facts = mergeDatedEntries(existing.facts || [], incomingFacts, incPoint);
+        }
+      } else {
+        const mergedAliases = mergeDatedEntries(
+          [],
+          incomingAliases,
+          incPoint,
+          normName(incomingName)
+        );
+        const created = {
+          id: incomingId,
+          name: incomingName,
+          ...(incPoint ? { firstSeen: incPoint } : {}),
+          ...(incPoint ? { nameHistory: [{ value: incomingName, revealedAt: incPoint }] } : {}),
+          aliases: mergedAliases,
+          ...(incomingRoles.length > 0
+            ? { roleHistory: mergeDatedEntries([], incomingRoles, incPoint) }
+            : {}),
+          ...(incomingFacts.length > 0
+            ? { facts: mergeDatedEntries([], incomingFacts, incPoint) }
+            : {}),
+          locked: false // model can never set locked
+        };
+        base.characters.push(created);
+        charById.set(created.id, created);
+      }
+    }
+  }
+
+  const relKey = (s, l) => `${s}->${l}`;
+  const relMap = new Map(base.relationships.map((r) => [relKey(r.speakerId, r.listenerId), r]));
+
+  if (Array.isArray(memoryUpdate.relationships)) {
+    for (const rel of memoryUpdate.relationships) {
+      if (!rel) continue;
+      const speakerId = String(rel.speakerId || '').trim();
+      const listenerId = String(rel.listenerId || '').trim();
+      if (!speakerId || !listenerId || speakerId === 'unknown' || listenerId === 'unknown') {
+        continue;
+      }
+      if (speakerId === listenerId) continue;
+
+      const key = relKey(speakerId, listenerId);
+      const existing = relMap.get(key);
+      if (existing) {
+        if (existing.locked) {
+          // Locked directed pronoun pair: never overwrite
+          continue;
+        }
+        if (rel.self?.trim()) existing.self = rel.self.trim();
+        if (rel.other?.trim()) existing.other = rel.other.trim();
+        if (rel.relationship?.trim()) existing.relationship = rel.relationship.trim();
+        if (effectivePoint) {
+          existing.chapterOrder = effectivePoint.chapterOrder;
+          existing.pageIndex = effectivePoint.pageIndex;
+          existing.bubbleOrder = effectivePoint.bubbleOrder;
+        }
+      } else if (rel.self?.trim() && rel.other?.trim()) {
+        const created = {
+          speakerId,
+          listenerId,
+          self: rel.self.trim(),
+          other: rel.other.trim(),
+          relationship: (rel.relationship || '').trim(),
+          ...(effectivePoint
+            ? {
+                chapterOrder: effectivePoint.chapterOrder,
+                pageIndex: effectivePoint.pageIndex,
+                bubbleOrder: effectivePoint.bubbleOrder
+              }
+            : {}),
+          locked: false // model can never set locked
+        };
+        base.relationships.push(created);
+        relMap.set(key, created);
+      }
+    }
+  }
+
+  base.updatedAt = Date.now();
+  return base;
+}
+
+/**
+ * Applies explicit user edits from the Glossary UI and bumps glossaryVersion + timelineVersion.
+ */
+export function applyUserGlossaryEdit(seriesMemory, edits) {
+  const next = structuredClone(seriesMemory);
+  const existingCharsById = new Map((next.characters || []).map((c) => [c.id, c]));
+  if (Array.isArray(edits.characters)) {
+    next.characters = edits.characters
+      .filter((c) => c && c.id && c.name?.trim())
+      .map((c) => {
+        const id = String(c.id).trim();
+        const prev = existingCharsById.get(id);
+        const aliases = Array.isArray(c.aliases)
+          ? [
+              ...new Set(
+                c.aliases
+                  .map((a) => (typeof a === 'string' ? a.trim() : typeof a?.value === 'string' ? a.value.trim() : ''))
+                  .filter(Boolean)
+              )
+            ]
+          : [];
+        return {
+          ...(prev?.firstSeen ? { firstSeen: prev.firstSeen } : {}),
+          ...(prev?.roleHistory ? { roleHistory: prev.roleHistory } : {}),
+          ...(prev?.facts ? { facts: prev.facts } : {}),
+          id,
+          name: String(c.name).trim(),
+          aliases,
+          locked: Boolean(c.locked)
+        };
+      });
+  }
+  if (Array.isArray(edits.relationships)) {
+    next.relationships = edits.relationships
+      .filter((r) => r && r.speakerId && r.listenerId && r.speakerId !== 'unknown' && r.listenerId !== 'unknown')
+      .map((r) => ({
+        speakerId: String(r.speakerId).trim(),
+        listenerId: String(r.listenerId).trim(),
+        self: String(r.self || '').trim(),
+        other: String(r.other || '').trim(),
+        relationship: String(r.relationship || '').trim(),
+        locked: Boolean(r.locked)
+      }));
+  }
+  if (Array.isArray(edits.terms)) {
+    next.terms = edits.terms
+      .filter((t) => t && t.source?.trim() && t.target?.trim())
+      .map((t) => ({
+        source: String(t.source).trim(),
+        target: String(t.target).trim(),
+        locked: Boolean(t.locked)
+      }));
+  }
+  if (edits.direction) next.direction = edits.direction;
+  if (edits.stylePreset) next.stylePreset = edits.stylePreset;
+
+  next.glossaryVersion = (next.glossaryVersion || 1) + 1;
+  next.updatedAt = Date.now();
+  return next;
+}
+
+/**
+ * Resolves the pre-page context for translating `pageIndex`.
+ * - Never reads from future pages (> pageIndex).
+ * - If jumping ahead without pageIndex - 1, marks `missingContext: true`.
+ * - Chains summary across chapters ONLY when previous chapter is confirmed consecutive.
+ */
+export function resolvePrePageContext({ chapterState, pageIndex, prevChapterState = null }) {
+  const snapshots = chapterState?.snapshotsByPage || {};
+
+  if (pageIndex === 0) {
+    // Check if consecutive previous chapter exists
+    const isConsecutive =
+      prevChapterState &&
+      Number.isFinite(prevChapterState.chapterNumber) &&
+      Number.isFinite(chapterState?.chapterNumber) &&
+      prevChapterState.chapterNumber + 1 === chapterState.chapterNumber &&
+      prevChapterState.lastMainPageIndex >= 0;
+
+    if (isConsecutive) {
+      const lastSnap = prevChapterState.snapshotsByPage?.[prevChapterState.lastMainPageIndex];
+      if (lastSnap) {
+        return {
+          sceneSummary: lastSnap.sceneSummary || '',
+          recentLines: [], // fresh chapter starts with chained summary, no stale bubble lines
+          missingContext: false
+        };
+      }
+    }
+    return {
+      sceneSummary: '',
+      recentLines: [],
+      missingContext: false
+    };
+  }
+
+  const immediatePrev = snapshots[pageIndex - 1];
+  if (immediatePrev) {
+    return {
+      sceneSummary: immediatePrev.sceneSummary || '',
+      recentLines: Array.isArray(immediatePrev.recentLines)
+        ? immediatePrev.recentLines.slice(-MAX_RECENT_LINES)
+        : [],
+      missingContext: Boolean(immediatePrev.missingContext)
+    };
+  }
+
+  // Page jumped ahead without immediate previous page -> standalone without borrowing future pages
+  return {
+    sceneSummary: '',
+    recentLines: [],
+    missingContext: true
+  };
+}
+
+/**
+ * Computes post-page context snapshot from pre-page context + merged page bubbles + memoryUpdate.
+ * Never mutates story memory for partial captureVisibleTab translations.
+ */
+export function buildPostPageSnapshot(
+  preContext,
+  { bubbles = [], memoryUpdate = null, isPartialCapture = false, sceneOverrides = null }
+) {
+  if (isPartialCapture) {
+    return structuredClone(preContext);
+  }
+
+  const incomingSummary = (memoryUpdate?.scene_summary || '').trim();
+  let sceneSummary = preContext.sceneSummary || '';
+  if (incomingSummary) {
+    if (!sceneSummary) {
+      sceneSummary = incomingSummary;
+    } else if (incomingSummary.length > 60) {
+      // Combine concise rolling history while keeping bounded length
+      const combined = `${sceneSummary} ${incomingSummary}`.trim();
+      sceneSummary =
+        combined.length <= MAX_SUMMARY_CHARS
+          ? combined
+          : combined.slice(combined.length - MAX_SUMMARY_CHARS).replace(/^\S*\s+/, '');
+    } else {
+      const combined = `${sceneSummary} ${incomingSummary}`.trim();
+      sceneSummary = combined.slice(-MAX_SUMMARY_CHARS);
+    }
+  }
+
+  // BUG-04 guard: NEVER leak locked-pronoun / needsReview / unverified translations into rolling context!
+  const hasViolations = bubbles.some(
+    (b) => b && (Boolean(b.lockedViolation) || b.needsReview === true || b.verified === false)
+  );
+  const spokenLines = bubbles
+    .filter(
+      (b) =>
+        b &&
+        b.type !== 'sfx' &&
+        !b.lockedViolation &&
+        b.needsReview !== true &&
+        b.verified !== false &&
+        typeof b.translation === 'string' &&
+        b.translation.trim()
+    )
+    .map((b) => ({
+      speakerId: b.speakerId || 'unknown',
+      listenerId: b.listenerId || 'unknown',
+      translation: b.translation.trim()
+    }));
+
+  // Keep strictly 4 most recent lines without duplicating on cache restore
+  const recentLines = [...(preContext.recentLines || []), ...spokenLines].slice(-MAX_RECENT_LINES);
+
+  const snapshot = {
+    sceneSummary,
+    recentLines,
+    missingContext: Boolean(preContext.missingContext),
+    ...(hasViolations ? { hasLockedViolations: true, needsReview: true } : {})
+  };
+  if (Array.isArray(sceneOverrides) && sceneOverrides.length > 0) {
+    snapshot.sceneOverrides = sceneOverrides.slice(-4);
+  }
+  return snapshot;
+}
+
+export async function hashPrePageContext(preContext, seriesMemory) {
+  // Hash strictly pre-page chapter context + glossaryVersion + user-locked rules
+  // (never unlocked model-emitted discoveries, which mutate after every page and would break cache hits!)
+  return sha256Hex(
+    stableStringify({
+      sceneSummary: preContext?.sceneSummary || '',
+      recentLines: preContext?.recentLines || [],
+      missingContext: Boolean(preContext?.missingContext),
+      glossaryVersion: seriesMemory?.glossaryVersion || 1,
+      lockedCharacters: (seriesMemory?.characters || [])
+        .filter((c) => c.locked)
+        .map((c) => ({ id: c.id, name: c.name })),
+      lockedRelationships: (seriesMemory?.relationships || [])
+        .filter((r) => r.locked)
+        .map((r) => ({
+          speakerId: r.speakerId,
+          listenerId: r.listenerId,
+          self: r.self,
+          other: r.other
+        })),
+      lockedTerms: (seriesMemory?.terms || [])
+        .filter((t) => t.locked)
+        .map((t) => ({ source: t.source, target: t.target }))
+    })
+  );
+}
+
+/**
+ * Updates chapter state after completing pageIndex.
+ * - Never overwrites main progression if `missingContext` (jumped page).
+ * - If re-translating pageIndex changes postContextHash, marks pages > pageIndex as `needsReview: true`.
+ */
+export function commitPageSnapshotToChapter(
+  chapterState,
+  { pageIndex, preContextHash, postContextHash, postSnapshot }
+) {
+  const next = structuredClone(chapterState);
+  const existing = next.snapshotsByPage[pageIndex];
+  const contextChanged = existing && existing.postContextHash && existing.postContextHash !== postContextHash;
+
+  next.snapshotsByPage[pageIndex] = {
+    preContextHash,
+    postContextHash,
+    sceneSummary: postSnapshot.sceneSummary,
+    recentLines: postSnapshot.recentLines,
+    missingContext: Boolean(postSnapshot.missingContext),
+    needsReview: false,
+    updatedAt: Date.now()
+  };
+
+  // Only advance main progression if this page is contiguous with main context
+  if (!postSnapshot.missingContext && pageIndex >= next.lastMainPageIndex) {
+    next.lastMainPageIndex = pageIndex;
+  }
+
+  // Flag downstream pages as needing review without auto-retranslating
+  if (contextChanged) {
+    for (const key of Object.keys(next.snapshotsByPage)) {
+      const idx = Number(key);
+      if (idx > pageIndex) {
+        next.snapshotsByPage[key].needsReview = true;
+      }
+    }
+  }
+
+  next.updatedAt = Date.now();
+  return next;
+}
+
+/**
+ * Computes translation cache key (13 core components + optional timelineVersion).
+ */
+export async function buildCacheKey({
+  imageHash,
+  seriesId,
+  chapterId,
+  pageIndex,
+  direction,
+  stylePreset,
+  glossaryVersion,
+  contextHash,
+  promptVersion,
+  pipelineVersion,
+  provider,
+  model,
+  quality,
+  timelineVersion
+}) {
+  const payload = {
+    imageHash,
+    seriesId,
+    chapterId,
+    pageIndex,
+    direction,
+    stylePreset,
+    glossaryVersion,
+    contextHash,
+    promptVersion,
+    pipelineVersion,
+    provider,
+    model,
+    quality
+  };
+  if (timelineVersion !== undefined && timelineVersion !== null) {
+    payload.timelineVersion = timelineVersion;
+  }
+  return sha256Hex(stableStringify(payload));
+}
+
+/**
+ * Computes geometry/detector cache key completely separated from translation/display state.
+ * Changing font, zoom, display mode, stylePreset, or Glossary never invalidates geometry cache.
+ */
+export async function buildGeometryCacheKey({
+  imageHash,
+  slicePlanHash = '',
+  detectorVersion = 'v1',
+  refinerVersion = 'v1'
+}) {
+  return sha256Hex(
+    stableStringify({
+      imageHash: String(imageHash || ''),
+      slicePlanHash: String(slicePlanHash || ''),
+      detectorVersion: String(detectorVersion || 'v1'),
+      refinerVersion: String(refinerVersion || 'v1')
+    })
+  );
+}

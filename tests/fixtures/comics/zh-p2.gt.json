@@ -1,0 +1,60 @@
+{
+  "id": "zh-p2",
+  "lang": "zh",
+  "page": 2,
+  "direction": "ltr",
+  "style": "wuxia",
+  "width": 800,
+  "height": 1130,
+  "image": "zh-p2.jpg",
+  "items": [
+    {
+      "text": "师妹，此剑寒气逼人，不可轻触。",
+      "type": "speech",
+      "text_box": [
+        111,
+        99,
+        168,
+        483
+      ],
+      "bubble_box": [
+        53,
+        69,
+        226,
+        513
+      ]
+    },
+    {
+      "text": "师兄，这莫非就是传说中的霜月剑？",
+      "type": "speech",
+      "text_box": [
+        332,
+        549,
+        389,
+        926
+      ],
+      "bubble_box": [
+        274,
+        519,
+        447,
+        956
+      ]
+    },
+    {
+      "text": "正是。师父闭关前曾托我寻回它。",
+      "type": "speech",
+      "text_box": [
+        646,
+        111,
+        704,
+        489
+      ],
+      "bubble_box": [
+        584,
+        81,
+        765,
+        519
+      ]
+    }
+  ]
+}

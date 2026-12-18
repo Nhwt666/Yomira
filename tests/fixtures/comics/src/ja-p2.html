@@ -1,0 +1,27 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+    html,body{margin:0;width:800px;height:1130px;overflow:hidden;background:#fff;font-family:'Yu Gothic','MS Gothic',sans-serif}
+    .pn{position:absolute;border:4px solid #000;box-sizing:border-box;background:repeating-linear-gradient(135deg,#fff 0 10px,#f0f0f0 10px 12px)}
+    .hd{position:absolute;width:110px;height:110px;border-radius:50%;background:#ccc;border:3px solid #000}
+    .bd{position:absolute;width:130px;height:100px;border-radius:40px 40px 0 0;background:#ddd;border:3px solid #000;border-bottom:none}
+    #gt{display:none}
+  </style></head><body>
+    <div class="pn" style="left:20px;top:20px;width:760px;height:520px"></div>
+    <div class="pn" style="left:20px;top:560px;width:370px;height:550px"></div>
+    <div class="pn" style="left:410px;top:560px;width:370px;height:550px"></div>
+    <div class="hd" style="left:300px;top:330px"></div><div class="bd" style="left:290px;top:440px"></div>
+    <div class="hd" style="left:470px;top:380px;background:#999"></div><div class="bd" style="left:460px;top:490px;height:50px"></div>
+    <div class="hd" style="left:250px;top:880px"></div><div class="bd" style="left:240px;top:990px;height:120px"></div>
+    <div class="hd" style="left:600px;top:850px;background:#aaa"></div><div class="bd" style="left:590px;top:960px;height:150px"></div><div class="it" data-i="0" data-type="speech" style="position:absolute;left:560px;top:60px;width:150px;height:310px;display:flex;align-items:center;justify-content:center;background:#fff;border:3px solid #000;border-radius:50%;box-sizing:border-box"><div style="position:absolute;left:63px;top:304px;width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:34px solid #000"></div><span class="t" style="font-size:28px;line-height:1.25;font-weight:700;text-align:center;word-break:keep-all;writing-mode:vertical-rl;color:#111">健二、もう止めるな。</span></div><div class="it" data-i="1" data-type="speech" style="position:absolute;left:110px;top:70px;width:150px;height:290px;display:flex;align-items:center;justify-content:center;background:#fff;border:3px solid #000;border-radius:50%;box-sizing:border-box"><div style="position:absolute;left:63px;top:284px;width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:34px solid #000"></div><span class="t" style="font-size:28px;line-height:1.25;font-weight:700;text-align:center;word-break:keep-all;writing-mode:vertical-rl;color:#111">俺たちは仲間だろ！</span></div><div class="it" data-i="2" data-type="sfx" style="position:absolute;left:430px;top:630px;width:230px;height:120px;display:flex;align-items:center;justify-content:center;"><span class="t" style="font-size:70px;line-height:1.25;font-weight:700;text-align:center;word-break:keep-all;max-width:182px;max-width:none;white-space:nowrap;color:#fff;-webkit-text-stroke:4px #000;paint-order:stroke fill;font-weight:900;transform:rotate(-8deg)">ゴゴゴ</span></div><div class="it" data-i="3" data-type="speech" style="position:absolute;left:90px;top:590px;width:155px;height:330px;display:flex;align-items:center;justify-content:center;background:#fff;border:3px solid #000;border-radius:50%;box-sizing:border-box"><div style="position:absolute;left:65.5px;top:324px;width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:34px solid #000"></div><span class="t" style="font-size:28px;line-height:1.25;font-weight:700;text-align:center;word-break:keep-all;writing-mode:vertical-rl;color:#111">一人で決着をつける。</span></div><pre id="gt"></pre>
+  <script>
+    const n = (v, d) => Math.max(0, Math.min(1000, Math.round(v / d * 1000)));
+    const box = (r) => [n(r.top, 1130), n(r.left, 800), n(r.bottom, 1130), n(r.right, 800)];
+    document.fonts.ready.then(() => {
+      const out = [...document.querySelectorAll('.it')].map((el) => {
+        const t = el.querySelector('.t').getBoundingClientRect();
+        const b = el.getBoundingClientRect();
+        const type = el.dataset.type;
+        return { text: el.querySelector('.t').textContent, type, text_box: box(t), bubble_box: type === 'sfx' ? null : box(b) };
+      });
+      document.getElementById('gt').textContent = JSON.stringify(out);
+    });
+  </script></body></html>

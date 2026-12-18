@@ -1,0 +1,92 @@
+{
+  "generatedAt": "2026-12-18T13:50:55.934Z",
+  "totalCalls": 1,
+  "maxTokens": 4096,
+  "rates": {
+    "@cf/google/gemma-4-26b-a4b-it": {
+      "in": 9091,
+      "out": 27273,
+      "source": "derived from $0.10/$0.30 per M"
+    },
+    "@cf/meta/llama-4-scout-17b-16e-instruct": {
+      "in": 24545,
+      "out": 77273,
+      "source": "published neurons/M"
+    },
+    "@cf/mistralai/mistral-small-3.1-24b-instruct": {
+      "in": 31876,
+      "out": 50488,
+      "source": "published neurons/M"
+    }
+  },
+  "results": [
+    {
+      "lang": "en",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "attempts": [
+        {
+          "useSchema": true,
+          "httpStatus": 200,
+          "latencyMs": 74469,
+          "wallMs": 74525,
+          "error": null,
+          "usage": {
+            "prompt_tokens": 991,
+            "completion_tokens": 2783,
+            "total_tokens": 3774,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "neurons": 84.90908813476562
+          },
+          "neurons": 84.91,
+          "neuronsSource": "usage.neurons",
+          "tokenRateEstimate": 85,
+          "truncated": false,
+          "parseOk": true,
+          "parseError": null,
+          "score": {
+            "gtCount": 3,
+            "predCount": 3,
+            "detectRecall": 1,
+            "detectPrecision": 1,
+            "meanOcrSim": 1,
+            "meanTextIoU": 0.606,
+            "boxIoU50": 1,
+            "boxCenterHit": 1,
+            "orderAccuracy": 1,
+            "vietnameseOk": true,
+            "matched": [
+              {
+                "gt": "Meanwhile, at the old lighthouse...",
+                "original": "Meanwhile, at the old lighthouse...",
+                "translation": "Trong khi đó, tại ngọn hải đăng cũ...",
+                "textIoU": 0.649,
+                "centerHit": true,
+                "ocrSim": 1
+              },
+              {
+                "gt": "Wait! Don't open that door!",
+                "original": "Wait! Don't open that door!",
+                "translation": "Khoan đã! Đừng mở cánh cửa đó!",
+                "textIoU": 0.589,
+                "centerHit": true,
+                "ocrSim": 1
+              },
+              {
+                "gt": "Too late... it's already awake.",
+                "original": "Too late... it's already awake.",
+                "translation": "Muộn rồi... nó đã thức tỉnh rồi.",
+                "textIoU": 0.58,
+                "centerHit": true,
+                "ocrSim": 1
+              }
+            ],
+            "unmatchedGt": []
+          },
+          "rawText": "{\n  \"bubbles\": [\n    {\n      \"order\": 1,\n      \"bubble_box\": [42, 43, 102, 521],\n      \"text_box\": [52, 100, 92, 455],\n      \"type\": \"thought\",\n      \"emotion\": \"neutral\",\n      \"speakerId\": \"unknown\",\n      \"listenerId\": \"unknown\",\n      \"confidence\": 1,\n      \"original\": \"Meanwhile, at the old lighthouse...\",\n      \"translation\": \"Trong khi đó, tại ngọn hải đăng cũ...\"\n    },\n    {\n      \"order\": 2,\n      \"bubble_box\": [165, 526, 288, 956],\n      \"text_box\": [185, 580, 265, 900],\n      \"type\": \"speech\",\n      \"emotion\": \"panicked\",\n      \"speakerId\": \"c02\",\n      \"listenerId\": \"c01\",\n      \"confidence\": 1,\n      \"original\": \"Wait! Don't open that door!\",\n      \"translation\": \"Khoan đã! Đừng mở cánh cửa đó!\"\n    },\n    {\n      \"order\": 3,\n      \"bubble_box\": [601, 43, 733, 477],\n      \"text_box\": [640, 145, 700, 420],\n      \"type\": \"speech\",\n      \"emotion\": \"ominous\",\n      \"speakerId\": \"c01\",\n      \"listenerId\": \"c02\",\n      \"confidence\": 1,\n      \"original\": \"Too late... it's already awake.\",\n      \"translation\": \"Muộn rồi... nó đã thức tỉnh rồi.\"\n    }\n  ],\n  \"memory_update\": {\n    \"scene_summary\": \"Tại ngọn hải đăng cũ, một nhân vật (c02) đang cố ngăn cản việc mở một cánh cửa, nhưng nhân vật kia (c01) đáp lại rằng mọi chuyện đã quá muộn vì thứ gì đó đã thức tỉnh.\",\n    \"characters\": [\n      {\n        \"id\": \"c01\",\n        \"name\": \"unknown\",\n        \"aliases\": []\n      },\n      {\n        \"id\": \"c02\",\n        \"name\": \"unknown\",\n        \"aliases\": []\n      }\n    ],\n    \"relationships\": [\n      {\n        \"speakerId\": \"c02\",\n        \"listenerId\": \"c01\",\n        \"self\": \"cảnh báo\",\n        \"other\": \"người nghe\",\n        \"relationship\": \"unknown\"\n      }\n    ]\n  }\n}"
+        }
+      ]
+    }
+  ]
+}

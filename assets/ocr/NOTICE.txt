@@ -1,0 +1,29 @@
+THIRD-PARTY SOFTWARE NOTICES AND INFORMATION
+ComicLens AI — Local Text Detection Runtime (assets/ocr/)
+
+All runtime binaries and model weights in this directory are vendored locally
+for Manifest V3 compliance. No executable code or model weights are fetched
+from any CDN at runtime.
+
+1. PaddlePaddle PP-OCRv5_mobile_det_onnx
+   - Upstream: https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx
+   - Pinned revision: e6f4fa85f00e168c862bc462aebca69eef9b3d3d
+   - License: Apache-2.0
+   - Files:
+     * ppocrv5_mobile_det.onnx (4,826,518 bytes)
+       SHA-256: a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d
+     * ppocrv5_mobile_det.yml (903 bytes)
+       SHA-256: 98069072e1b6b37d727fd9d9f11725faa46d6ea0de012f2ed26caea011c37699
+
+2. ONNX Runtime Web (onnxruntime-web)
+   - Upstream: https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.31.1.tgz
+   - Version: 1.31.1
+   - License: MIT
+   - Execution providers: WebGPU (primary) with single-threaded WASM CPU fallback
+   - Files:
+     * ort.webgpu.bundle.min.mjs (122,491 bytes)
+       SHA-256: c90275ffcd0e74e8929f527840ce9339399bfd45f11a74887e4b81a893907b70
+     * ort-wasm-simd-threaded.asyncify.wasm (28,747,738 bytes)
+       SHA-256: ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec
+
+Total vendored payload: 33,697,650 bytes (~32.14 MiB uncompressed).

@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ComicLens AI</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="top-bar">
+    <div class="brand">
+      <img src="../../assets/icons/icon-48.png" alt="ComicLens AI" width="24" height="24">
+      <div>
+        <h1>ComicLens AI</h1>
+        <span class="subtitle">Dịch truyện hiểu ngữ cảnh · Open Source MV3</span>
+      </div>
+    </div>
+    <button id="btn-activate" class="btn primary">Bật trên tab này</button>
+  </header>
+
+  <main class="container">
+    <div id="global-status" class="status-banner hidden"></div>
+
+    <!-- Pending optional host permissions for blocked comic CDNs -->
+    <section id="sec-pending-perms" class="card hidden">
+      <h2>Quyền nguồn ảnh đang chờ</h2>
+      <p class="hint">Trang đang đọc có ảnh khác nguồn bị chặn tải. Cấp quyền đọc theo nguồn (không gửi cookie) hoặc dùng nút "Chụp vùng" trên thanh dịch.</p>
+      <div id="pending-origins-list" class="perm-list"></div>
+    </section>
+
+    <!-- Simple Default Hero Card (Auto Mode + 1-click Free Guest + Update Check) -->
+    <section id="sec-simple" class="card hero-card">
+      <div class="hero-header">
+        <span id="simple-mode-badge" class="mode-pill">⭐ Auto · Free Guest</span>
+        <span id="app-version" class="version-tag">v1.0.0</span>
+      </div>
+      <p id="simple-mode-desc" class="hint">Chế độ Auto tự chọn model Vision miễn phí tốt nhất đã kiểm chứng (Gemma 4 26B + Qwen 3.8 27B fallback). Không cần API key.</p>
+
+      <div id="wrap-guest" class="hidden">
+        <p class="hint">Free Guest gửi ảnh trang đang dịch, tóm tắt cảnh và Glossary liên quan tới Cloudflare Workers AI qua cổng ComicLens. Không gửi URL trang, cookie hay lịch sử duyệt.</p>
+        <button id="btn-guest-optin" class="btn primary" type="button">Đồng ý &amp; bật Free Guest</button>
+      </div>
+
+      <div class="update-row">
+        <button id="btn-check-update" class="btn btn-sm" type="button">Kiểm tra bản mới</button>
+        <span id="update-status" class="hint">Bản cài đặt sẵn sàng</span>
+      </div>
+    </section>
+
+    <!-- Collapsible Advanced Settings (Providers, OAuth, Personal API, Local AI, Budgets, Storage) -->
+    <details id="sec-advanced" class="advanced-drawer">
+      <summary>⚙️ Tùy chọn nâng cao (Provider, OpenRouter OAuth, API Key, Local AI)</summary>
+
+      <div class="advanced-body">
+        <!-- Provider & Model Settings -->
+        <section class="card">
+          <h2>Hệ sinh thái Provider &amp; Model</h2>
+
+          <label class="field">
+            <span>Chế độ dịch</span>
+            <select id="sel-lane">
+              <option value="guest_free">🟢 Free Providers — Cloudflare Workers AI (mặc định, 0 key)</option>
+              <option value="openrouter_oauth">🔵 Free Login — OpenRouter OAuth (7 model :free Vision)</option>
+              <option value="byok">🟣 Personal API — Gemini / OpenRouter / Pollinations / Custom</option>
+              <option value="local_ai">💻 Local AI — Ollama / LM Studio (127.0.0.1)</option>
+            </select>
+          </label>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="chk-local-only">
+            <span>Chỉ dùng Local (tuyệt đối không gửi request AI ra cloud)</span>
+          </label>
+
+          <div id="wrap-oauth" class="hidden">
+            <p id="or-status" class="hint">Chưa kết nối OpenRouter.</p>
+            <div class="row-inline">
+              <button id="btn-or-connect" class="btn primary" type="button">Kết nối OpenRouter</button>
+              <button id="btn-or-disconnect" class="btn warn" type="button">Ngắt kết nối</button>
+            </div>
+          </div>
+
+          <div id="wrap-byok">
+            <label class="field">
+              <span>Provider</span>
+              <select id="sel-provider">
+                <option value="gemini">Gemini API (Free Tier / Flash-Lite)</option>
+                <option value="openrouter">OpenRouter (Vision :free / giá rẻ)</option>
+                <option value="custom">Custom / OpenAI-compatible / Local (Ollama, LM Studio, Pollinations)</option>
+              </select>
+            </label>
+
+            <div id="wrap-presets" class="preset-row hidden">
+              <button class="btn btn-xs" type="button" data-preset="ollama">Ollama</button>
+              <button class="btn btn-xs" type="button" data-preset="lm_studio">LM Studio</button>
+              <button class="btn btn-xs" type="button" data-preset="pollinations">Pollinations (Free Key)</button>
+              <button class="btn btn-xs" type="button" data-preset="groq">Groq</button>
+            </div>
+
+            <label id="wrap-endpoint" class="field hidden">
+              <span>Endpoint URL (HTTPS hoặc HTTP loopback)</span>
+              <input type="url" id="inp-endpoint" placeholder="http://127.0.0.1:11434/v1/chat/completions">
+            </label>
+
+            <label class="field">
+              <span>API Key <small class="hint-inline">(chỉ lưu TRUSTED_CONTEXTS, không gửi ra trang web)</small></span>
+              <input type="password" id="inp-apikey" placeholder="Dán API Key của provider đang chọn..." autocomplete="off">
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Chọn model</span>
+            <select id="sel-routing">
+              <option value="auto">Tự động (Auto Router chọn model tốt nhất đã kiểm chứng)</option>
+              <option value="manual">Thủ công (dùng đúng Model ID bên dưới)</option>
+            </select>
+          </label>
+
+          <div class="field">
+            <span>Model ID</span>
+            <div class="row-inline">
+              <input type="text" id="inp-model" placeholder="gemini-3.5-flash-lite">
+              <button id="btn-fetch-models" class="btn" type="button">Tải model</button>
+            </div>
+            <select id="sel-model-list" class="hidden"></select>
+          </div>
+
+          <div class="row-inline">
+            <button id="btn-save" class="btn primary" type="button">Lưu cấu hình</button>
+            <button id="btn-test-sample" class="btn" type="button">Thử ảnh mẫu (Vision + JSON)</button>
+          </div>
+          <div id="sample-result" class="sample-box hidden"></div>
+        </section>
+
+        <!-- Quality, Budget & Fallback -->
+        <section class="card">
+          <h2>Chất lượng, Ngân sách &amp; Giới hạn</h2>
+          <div class="grid-2">
+            <label class="field">
+              <span>Chế độ xử lý</span>
+              <select id="sel-quality">
+                <option value="fast">Fast (1 call / lát)</option>
+                <option value="balanced">Balanced (Mặc định · thử lại vùng lỗi)</option>
+                <option value="quality">Quality (OCR trước → Dịch ngữ cảnh)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Ngân sách request / chương</span>
+              <input type="number" id="inp-chapter-budget" min="0" max="500" step="5">
+            </label>
+            <label class="field">
+              <span>Giới hạn RPM (0 = tự do)</span>
+              <input type="number" id="inp-rpm" min="0" max="1000">
+            </label>
+            <label class="field">
+              <span>Giới hạn RPD / ngày (0 = tự do)</span>
+              <input type="number" id="inp-rpd" min="0" max="50000">
+            </label>
+            <label class="field">
+              <span>Rộng ảnh tối đa (px)</span>
+              <select id="sel-max-width">
+                <option value="1024">1024 px (Tiết kiệm nhất)</option>
+                <option value="1280">1280 px (Cân bằng · Mặc định)</option>
+                <option value="1600">1600 px (Chữ rất nhỏ)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Timeout (ms)</span>
+              <input type="number" id="inp-timeout" min="5000" max="180000" step="1000">
+            </label>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="chk-fallback">
+            <span>Cho phép tự chuyển sang provider dự phòng khi lỗi</span>
+          </label>
+          <label id="wrap-fallback" class="field hidden">
+            <span>Provider dự phòng</span>
+            <select id="sel-fallback">
+              <option value="">— Không chọn —</option>
+              <option value="gemini">Gemini API</option>
+              <option value="openrouter">OpenRouter</option>
+              <option value="custom">Custom / Local</option>
+            </select>
+          </label>
+        </section>
+
+        <!-- Telemetry & Storage Management -->
+        <section class="card">
+          <h2>Thống kê &amp; Quản lý dữ liệu</h2>
+          <div id="metrics-summary" class="metrics-grid"></div>
+
+          <div class="field">
+            <span>Xóa bộ nhớ riêng một bộ truyện</span>
+            <div class="row-inline">
+              <select id="sel-series-delete"></select>
+              <button id="btn-clear-series" class="btn warn" type="button">Xóa truyện</button>
+            </div>
+          </div>
+
+          <div class="row-inline">
+            <button id="btn-clear-cache" class="btn" type="button">Xóa Cache dịch</button>
+            <button id="btn-clear-all" class="btn warn" type="button">Xóa toàn bộ dữ liệu</button>
+          </div>
+        </section>
+      </div>
+    </details>
+  </main>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

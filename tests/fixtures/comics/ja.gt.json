@@ -1,0 +1,68 @@
+{
+  "lang": "ja",
+  "direction": "rtl",
+  "width": 800,
+  "height": 1130,
+  "image": "ja.jpg",
+  "items": [
+    {
+      "text": "おい、待てよ！",
+      "type": "speech",
+      "text_box": [
+        75,
+        770,
+        261,
+        817
+      ],
+      "bubble_box": [
+        53,
+        700,
+        283,
+        888
+      ]
+    },
+    {
+      "text": "もう遅いんだ…",
+      "type": "speech",
+      "text_box": [
+        84,
+        214,
+        270,
+        261
+      ],
+      "bubble_box": [
+        71,
+        150,
+        283,
+        325
+      ]
+    },
+    {
+      "text": "ドン",
+      "type": "sfx",
+      "text_box": [
+        563,
+        537,
+        676,
+        763
+      ],
+      "bubble_box": null
+    },
+    {
+      "text": "どこへ行くつもりだ？",
+      "type": "speech",
+      "text_box": [
+        558,
+        191,
+        805,
+        234
+      ],
+      "bubble_box": [
+        531,
+        113,
+        832,
+        313
+      ]
+    }
+  ]
+}

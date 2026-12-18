@@ -1,0 +1,9 @@
+# Phase 1 live Vision probe. Workers Free only: the AI binding is the only binding (no paid features).
+# Run locally with `npx wrangler dev` (the AI binding always executes remotely on the user's account).
+name = "comiclens-vision-probe"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[ai]
+binding = "AI"

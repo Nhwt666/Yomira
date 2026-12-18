@@ -1,0 +1,106 @@
+{
+  "generatedAt": "2026-12-18T13:51:34.036Z",
+  "totalCalls": 1,
+  "maxTokens": 4096,
+  "rates": {
+    "@cf/google/gemma-4-26b-a4b-it": {
+      "in": 9091,
+      "out": 27273,
+      "source": "derived from $0.10/$0.30 per M"
+    },
+    "@cf/meta/llama-4-scout-17b-16e-instruct": {
+      "in": 24545,
+      "out": 77273,
+      "source": "published neurons/M"
+    },
+    "@cf/mistralai/mistral-small-3.1-24b-instruct": {
+      "in": 31876,
+      "out": 50488,
+      "source": "published neurons/M"
+    }
+  },
+  "results": [
+    {
+      "lang": "en",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "attempts": [
+        {
+          "useSchema": true,
+          "thinking": false,
+          "httpStatus": 200,
+          "latencyMs": 9803,
+          "wallMs": 9861,
+          "resultKeys": [
+            "id",
+            "object",
+            "created",
+            "model",
+            "choices",
+            "service_tier",
+            "usage",
+            "prompt_logprobs",
+            "prompt_token_ids",
+            "prompt_text",
+            "kv_transfer_params",
+            "ec_transfer_params",
+            "metrics"
+          ],
+          "error": null,
+          "usage": {
+            "prompt_tokens": 993,
+            "completion_tokens": 504,
+            "total_tokens": 1497,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "neurons": 22.772727966308594
+          },
+          "neurons": 22.77,
+          "neuronsSource": "usage.neurons",
+          "tokenRateEstimate": 23,
+          "truncated": false,
+          "parseOk": true,
+          "parseError": null,
+          "score": {
+            "gtCount": 3,
+            "predCount": 3,
+            "recallStrict": 1,
+            "recallLenient": 1,
+            "precisionLenient": 1,
+            "meanTextIoU": 0.628,
+            "meanOcrSim": 1,
+            "orderAccuracy": 1,
+            "vietnameseOk": true,
+            "matched": [
+              {
+                "gt": "Meanwhile, at the old lighthouse...",
+                "original": "Meanwhile, at the old lighthouse...",
+                "translation": "Trong khi đó, tại ngọn hải đăng cũ...",
+                "textIoU": 0.647,
+                "centerHit": true,
+                "ocrSim": 1
+              },
+              {
+                "gt": "Wait! Don't open that door!",
+                "original": "Wait! Don't open that door!",
+                "translation": "Khoan đã! Đừng mở cánh cửa đó!",
+                "textIoU": 0.527,
+                "centerHit": true,
+                "ocrSim": 1
+              },
+              {
+                "gt": "Too late... it's already awake.",
+                "original": "Too late... it's already awake.",
+                "translation": "Muộn rồi... nó tỉnh giấc mất rồi.",
+                "textIoU": 0.71,
+                "centerHit": true,
+                "ocrSim": 1
+              }
+            ]
+          },
+          "rawText": "{\n  \"bubbles\": [\n    {\n      \"order\": 1,\n      \"bubble_box\": [50, 41, 105, 524],\n      \"text_box\": [55, 115, 97, 452],\n      \"type\": \"narration\",\n      \"emotion\": \"neutral\",\n      \"speakerId\": \"unknown\",\n      \"listenerId\": \"unknown\",\n      \"confidence\": 1,\n      \"original\": \"Meanwhile, at the old lighthouse...\",\n      \"translation\": \"Trong khi đó, tại ngọn hải đăng cũ...\"\n    },\n    {\n      \"order\": 2,\n      \"bubble_box\": [166, 523, 296, 931],\n      \"text_box\": [182, 584, 277, 871],\n      \"type\": \"speech\",\n      \"emotion\": \"panic\",\n      \"speakerId\": \"unknown\",\n      \"listenerId\": \"unknown\",\n      \"confidence\": 1,\n      \"original\": \"Wait! Don't open that door!\",\n      \"translation\": \"Khoan đã! Đừng mở cánh cửa đó!\"\n    },\n    {\n      \"order\": 3,\n      \"bubble_box\": [596, 26, 778, 477],\n      \"text_box\": [648, 148, 724, 434],\n      \"type\": \"speech\",\n      \"emotion\": \"despair\",\n      \"speakerId\": \"unknown\",\n      \"listenerId\": \"unknown\",\n      \"confidence\": 1,\n      \"original\": \"Too late... it's already awake.\",\n      \"translation\": \"Muộn rồi... nó tỉnh giấc mất rồi.\"\n    }\n  ],\n  \"memory_update\": {\n    \"scene_summary\": \"Tại một ngọn hải đăng cũ, một nhân vật đang hốt hoảng ngăn cản việc mở cửa, nhưng dường như đã quá muộn vì một thứ gì đó đã thức tỉnh.\",\n    \"characters\": [],\n    \"relationships\": []\n  }\n}"
+        }
+      ]
+    }
+  ]
+}

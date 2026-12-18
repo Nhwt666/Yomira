@@ -1,0 +1,33 @@
+# ComicLens Free Guest Gateway. Workers Free only: AI binding + SQLite-backed Durable Object.
+# No KV/D1/R2/Queues, no custom routes, no paid limits (cpu_ms is paid-only, deliberately unset).
+name = "comiclens-guest-gateway"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[ai]
+binding = "AI"
+
+[[durable_objects.bindings]]
+name = "QUOTA_MANAGER"
+class_name = "QuotaManager"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["QuotaManager"]
+
+[vars]
+GLOBAL_DAILY_NEURON_CAP = "8500"
+CLIENT_DAILY_REQUEST_LIMIT = "25"
+CLIENT_MIN_DAILY_LIMIT = "5"
+CLIENT_MAX_DAILY_LIMIT = "40"
+CLIENT_RPM_LIMIT = "6"
+CONSERVE_THRESHOLD_PERCENT = "75"
+CONSERVE_CLIENT_DAILY_CAP = "10"
+CONSERVE_RPM_LIMIT = "3"
+IN_FLIGHT_TTL_MS = "90000"
+DEFAULT_ESTIMATED_NEURONS = "35"
+# Lowered from 1.5 MiB after live wrangler tail CPU calibration (1.5 MiB took 54-61 ms vs 10 ms Free limit).
+GUEST_MAX_IMAGE_BYTES = "524288"
+MAX_OUTPUT_TOKENS = "2048"

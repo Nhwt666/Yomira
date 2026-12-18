@@ -1,0 +1,57 @@
+{
+  "lang": "ko",
+  "direction": "ltr",
+  "width": 800,
+  "height": 1130,
+  "image": "ko.jpg",
+  "items": [
+    {
+      "text": "야, 어디 가는 거야?",
+      "type": "speech",
+      "text_box": [
+        104,
+        119,
+        170,
+        431
+      ],
+      "bubble_box": [
+        62,
+        88,
+        212,
+        463
+      ]
+    },
+    {
+      "text": "학교 늦었어! 먼저 갈게!",
+      "type": "speech",
+      "text_box": [
+        341,
+        569,
+        403,
+        894
+      ],
+      "bubble_box": [
+        292,
+        538,
+        451,
+        925
+      ]
+    },
+    {
+      "text": "잠깐만, 같이 가자!",
+      "type": "speech",
+      "text_box": [
+        696,
+        145,
+        729,
+        455
+      ],
+      "bubble_box": [
+        637,
+        113,
+        788,
+        488
+      ]
+    }
+  ]
+}

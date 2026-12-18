@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+worker/node_modules/
+
+# Build & release artifacts (generated via `npm run pack:release`)
+dist/
+
+# Cloudflare Wrangler local cache & state
+.wrangler/
+worker/.wrangler/
+tools/cf-vision-probe/.wrangler/
+
+# Secrets & local env
+.env
+.env.*
+.dev.vars
+
+# Local verification artifacts & logs
+tools/phase5-verify/artifacts/
+*.log
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

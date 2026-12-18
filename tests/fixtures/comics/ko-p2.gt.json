@@ -1,0 +1,60 @@
+{
+  "id": "ko-p2",
+  "lang": "ko",
+  "page": 2,
+  "direction": "ltr",
+  "style": "slice_of_life",
+  "width": 800,
+  "height": 1130,
+  "image": "ko-p2.jpg",
+  "items": [
+    {
+      "text": "민수야, 가방 두고 갔잖아!",
+      "type": "speech",
+      "text_box": [
+        104,
+        105,
+        166,
+        458
+      ],
+      "bubble_box": [
+        58,
+        75,
+        212,
+        488
+      ]
+    },
+    {
+      "text": "어? 진짜네, 고마워 지수야!",
+      "type": "speech",
+      "text_box": [
+        326,
+        555,
+        386,
+        908
+      ],
+      "bubble_box": [
+        274,
+        525,
+        438,
+        938
+      ]
+    },
+    {
+      "text": "맨날 깜빡하냐, 진짜.",
+      "type": "speech",
+      "text_box": [
+        679,
+        139,
+        710,
+        461
+      ],
+      "bubble_box": [
+        619,
+        100,
+        770,
+        500
+      ]
+    }
+  ]
+}

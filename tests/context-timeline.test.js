@@ -1,0 +1,1134 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createMockIndexedDB } from './helpers/mock-env.js';
+import {
+  REASON_CODES,
+  checkLockedViolations,
+  validateRelationshipUpdates
+} from '../src/core/relationship-policy.js';
+import {
+  STYLE_PRESETS,
+  buildTranslationPrompt,
+  buildQualityDetectPrompt,
+  buildQualityTranslatePrompt,
+  buildMissingTextRepairPrompt
+} from '../src/core/prompt-builder.js';
+import {
+  parseTranslationResponse,
+  revalidateMergedPage
+} from '../src/core/response-parser.js';
+import {
+  createEmptySeriesMemory,
+  createEmptyChapterState,
+  createSceneMemory,
+  createRelationEvent,
+  resolveTimelineStateAt,
+  resolvePrePageTimelineState,
+  resolveBeforeBubbleTimelineState,
+  resolvePostPageTimelineState,
+  invalidateTimelineFrom,
+  mergeSeriesMemory,
+  applyUserGlossaryEdit,
+  buildPostPageSnapshot,
+  buildCacheKey,
+  buildGeometryCacheKey
+} from '../src/core/context-memory.js';
+import {
+  DB_VERSION,
+  resetDBConnection,
+  getSeriesMemory,
+  saveSeriesMemory,
+  getCachedTranslation,
+  getChapterProgress,
+  saveChapterProgress,
+  putJob,
+  putRelationEvent,
+  listRelationEventsForSeries,
+  invalidateSeriesTimelineFrom,
+  getGeometryCache,
+  putGeometryCache,
+  getRepairState,
+  putRepairState,
+  commitTranslationCompletion,
+  clearSeriesData,
+  getStorageSummary
+} from '../src/background/cache-db.js';
+
+// --- 1. Mandatory Timeline Scenario ---
+
+test('Timeline: Ch 1-20 Tớ-cậu -> Ch 21-50 Anh-em -> Ch 45 fight Tôi-cô (sceneOnly) -> Ch 46 Anh-em -> jump back to Ch 5 resolves Tớ-cậu without mutating Ch 46/80', () => {
+  const seriesId = 'site/romance-story';
+  let series = createEmptySeriesMemory(seriesId);
+  series = mergeSeriesMemory(series, {
+    characters: [
+      { id: 'c01', name: 'Minh', aliases: [] },
+      { id: 'c02', name: 'Lan', aliases: [] }
+    ],
+    relationships: []
+  });
+
+  // Ch 1: confirmed Tớ - cậu (verified speech c01 -> c02)
+  const ch1Res = parseTranslationResponse(
+    JSON.stringify({
+      bubbles: [
+        {
+          order: 1,
+          bubble_box: [100, 100, 260, 360],
+          text_box: [120, 120, 240, 340],
+          type: 'speech',
+          emotion: 'friendly',
+          speakerId: 'c01',
+          listenerId: 'c02',
+          confidence: 0.95,
+          original: 'おはよう',
+          translation: 'Chào cậu, tớ tới rồi đây!'
+        }
+      ],
+      memory_update: {
+        scene_summary: 'Minh chào Lan ở trường.',
+        characters: [],
+        relationships: [
+          { speakerId: 'c01', listenerId: 'c02', self: 'tớ', other: 'cậu', relationship: 'bạn cùng lớp' }
+        ]
+      }
+    }),
+    {
+      seriesMemory: series,
+      timelinePoint: { seriesId, chapterOrder: 1, pageIndex: 0 }
+    }
+  );
+  assert.equal(ch1Res.ok, true);
+  assert.equal(ch1Res.relationshipPolicy.verifiedEvents.length, 1);
+  const evCh1 = createRelationEvent(ch1Res.relationshipPolicy.verifiedEvents[0]);
+
+  // Ch 21: confirmed transition to Anh - em
+  const stateBeforeCh21 = resolveTimelineStateAt({
+    seriesMemory: series,
+    events: [evCh1],
+    chapterOrder: 21,
+    pageIndex: 0
+  });
+  const ch21Res = parseTranslationResponse(
+    JSON.stringify({
+      bubbles: [
+        {
+          order: 1,
+          bubble_box: [100, 100, 260, 360],
+          text_box: [120, 120, 240, 340],
+          type: 'speech',
+          emotion: 'warm',
+          speakerId: 'c01',
+          listenerId: 'c02',
+          confidence: 0.96,
+          original: 'これからは俺に任せて',
+          translation: 'Từ giờ cứ để anh lo cho em nhé.'
+        }
+      ],
+      memory_update: {
+        scene_summary: 'Hai người chính thức hẹn hò và đổi cách xưng hô.',
+        characters: [],
+        relationships: [
+          { speakerId: 'c01', listenerId: 'c02', self: 'anh', other: 'em', relationship: 'người yêu' }
+        ]
+      }
+    }),
+    {
+      seriesMemory: series,
+      existingRelationships: stateBeforeCh21.relationships,
+      timelinePoint: { seriesId, chapterOrder: 21, pageIndex: 0 }
+    }
+  );
+  assert.equal(ch21Res.ok, true);
+  assert.equal(ch21Res.relationshipPolicy.verifiedEvents.length, 1);
+  const evCh21 = createRelationEvent(ch21Res.relationshipPolicy.verifiedEvents[0]);
+
+  // Ch 45: temporary fight -> Tôi - cô MUST go to sceneOnly, NOT verifiedEvents!
+  const stateBeforeCh45 = resolveTimelineStateAt({
+    seriesMemory: series,
+    events: [evCh1, evCh21],
+    chapterOrder: 45,
+    pageIndex: 0
+  });
+  const ch45Res = parseTranslationResponse(
+    JSON.stringify({
+      bubbles: [
+        {
+          order: 1,
+          bubble_box: [100, 100, 260, 360],
+          text_box: [120, 120, 240, 340],
+          type: 'speech',
+          emotion: 'angry',
+          speakerId: 'c01',
+          listenerId: 'c02',
+          confidence: 0.92,
+          original: 'もういい、勝手にしろ！',
+          translation: 'Thôi đủ rồi, tôi không nói với cô nữa!'
+        }
+      ],
+      memory_update: {
+        scene_summary: 'Hai người cãi nhau kịch liệt.',
+        characters: [],
+        relationships: [
+          { speakerId: 'c01', listenerId: 'c02', self: 'tôi', other: 'cô', relationship: 'đang cãi nhau' }
+        ]
+      }
+    }),
+    {
+      seriesMemory: series,
+      existingRelationships: stateBeforeCh45.relationships,
+      timelinePoint: { seriesId, chapterOrder: 45, pageIndex: 0 }
+    }
+  );
+  assert.equal(ch45Res.ok, true);
+  assert.equal(ch45Res.relationshipPolicy.verifiedEvents.length, 0);
+  assert.equal(ch45Res.relationshipPolicy.sceneOnly.length, 1);
+  assert.equal(ch45Res.relationshipPolicy.sceneOnly[0].reasonCode, REASON_CODES.TEMPORARY_SCENE_EMOTION);
+  assert.equal(ch45Res.relationshipPolicy.sceneOnly[0].self, 'tôi');
+  assert.equal(ch45Res.relationshipPolicy.sceneOnly[0].other, 'cô');
+
+  // Layer 3 Scene Memory holds the temporary fight override without mutating timeline events
+  const ch45Scene = createSceneMemory({
+    sceneSummary: ch45Res.memoryUpdate.scene_summary,
+    sceneOverrides: ch45Res.relationshipPolicy.sceneOnly
+  });
+  assert.equal(ch45Scene.sceneOverrides.length, 1);
+
+  const timelineEvents = [evCh1, evCh21];
+
+  // Ch 46 (reconcile) and Ch 80 MUST still resolve Anh - em (never overwritten by Ch 45 fight!)
+  const stateCh46 = resolveTimelineStateAt({
+    seriesMemory: series,
+    events: timelineEvents,
+    chapterOrder: 46,
+    pageIndex: 0
+  });
+  const relCh46 = stateCh46.relationships.find((r) => r.speakerId === 'c01' && r.listenerId === 'c02');
+  assert.equal(relCh46.self, 'anh');
+  assert.equal(relCh46.other, 'em');
+
+  const stateCh80Before = resolveTimelineStateAt({
+    seriesMemory: series,
+    events: timelineEvents,
+    chapterOrder: 80,
+    pageIndex: 3
+  });
+  assert.equal(stateCh80Before.relationships[0].self, 'anh');
+  assert.equal(stateCh80Before.relationships[0].other, 'em');
+
+  // Jump back to Ch 5 after reading Ch 80 -> MUST resolve Tớ - cậu!
+  const stateCh5 = resolveTimelineStateAt({
+    seriesMemory: series,
+    events: timelineEvents,
+    chapterOrder: 5,
+    pageIndex: 2
+  });
+  const relCh5 = stateCh5.relationships.find((r) => r.speakerId === 'c01' && r.listenerId === 'c02');
+  assert.equal(relCh5.self, 'tớ');
+  assert.equal(relCh5.other, 'cậu');
+  assert.equal(stateCh5.appliedEventCount, 1);
+
+  // Reverse B->A (c02 -> c01) MUST NEVER be inferred automatically
+  assert.equal(
+    stateCh5.relationships.some((r) => r.speakerId === 'c02' && r.listenerId === 'c01'),
+    false
+  );
+
+  // Re-checking Ch 46 & Ch 80 after jumping to Ch 5 -> progress & timeline completely unmutated!
+  const stateCh80After = resolveTimelineStateAt({
+    seriesMemory: series,
+    events: timelineEvents,
+    chapterOrder: 80,
+    pageIndex: 3
+  });
+  assert.equal(stateCh80After.relationships[0].self, 'anh');
+  assert.equal(stateCh80After.relationships[0].other, 'em');
+  assert.equal(timelineEvents.length, 2);
+});
+
+// --- 2. Ungrounded Relationship Bug Reproduction & Fix ---
+
+test('Ungrounded relationship: speaker A + listener unknown proposing A->B is REJECTED with 0 leak into context, summary, or memory', () => {
+  const series = createEmptySeriesMemory('site/ungrounded');
+  const raw = JSON.stringify({
+    bubbles: [
+      {
+        order: 1,
+        bubble_box: [100, 100, 260, 360],
+        text_box: [120, 120, 240, 340],
+        type: 'speech',
+        emotion: 'neutral',
+        speakerId: 'c01',
+        listenerId: 'unknown', // listener is UNKNOWN!
+        confidence: 0.99, // high confidence alone is NOT enough!
+        original: 'もう帰るの？',
+        translation: 'Về rồi à?'
+      }
+    ],
+    memory_update: {
+      scene_summary: 'c01 gọi c02 là thầy trò thân thiết với xưng hô em/thầy.',
+      characters: [
+        { id: 'c01', name: 'Aoi', aliases: [] },
+        { id: 'c02', name: 'Kenji', aliases: [] }
+      ],
+      relationships: [
+        { speakerId: 'c01', listenerId: 'c02', self: 'em', other: 'thầy', relationship: 'thầy trò' }
+      ]
+    }
+  });
+
+  const parsed = parseTranslationResponse(raw, { seriesMemory: series });
+  assert.equal(parsed.ok, true);
+  // Translation itself is preserved and usable!
+  assert.equal(parsed.bubbles[0].translation, 'Về rồi à?');
+  assert.equal(parsed.bubbles[0].speakerId, 'c01');
+  assert.equal(parsed.bubbles[0].listenerId, 'unknown');
+
+  // Proposal MUST be rejected with reason code, 0 verified events, 0 sanitized relationships!
+  assert.equal(parsed.relationshipPolicy.verifiedEvents.length, 0);
+  assert.equal(parsed.relationshipPolicy.rejected.length, 1);
+  assert.equal(parsed.relationshipPolicy.rejected[0].reasonCode, REASON_CODES.NO_SAME_DIRECTION_EVIDENCE);
+  assert.equal(parsed.memoryUpdate.relationships.length, 0);
+
+  // Scene summary MUST NOT leak the rejected "thầy trò" / "em/thầy" relationship!
+  assert.equal(parsed.memoryUpdate.scene_summary.includes('thầy trò'), false);
+
+  // Rolling context snapshot & merged series memory MUST have 0 leaked relationships
+  const snap = buildPostPageSnapshot(
+    { sceneSummary: '', recentLines: [], missingContext: false },
+    { bubbles: parsed.bubbles, memoryUpdate: parsed.memoryUpdate }
+  );
+  assert.equal(snap.sceneSummary.includes('thầy trò'), false);
+
+  const merged = mergeSeriesMemory(series, parsed.memoryUpdate);
+  assert.equal(merged.relationships.length, 0);
+});
+
+test('Empty knownCharacterIds MUST NOT allow hallucinated IDs, and co-occurrence alone is rejected', () => {
+  // Case A: empty knownCharacterIds + undeclared IDs in bubbles & relationships
+  const hallucinated = parseTranslationResponse(
+    JSON.stringify({
+      bubbles: [
+        {
+          order: 1,
+          bubble_box: [50, 50, 200, 250],
+          text_box: [60, 60, 190, 240],
+          type: 'speech',
+          emotion: 'neutral',
+          speakerId: 'ghost_1',
+          listenerId: 'ghost_2',
+          confidence: 0.99,
+          original: 'やあ',
+          translation: 'Chào!'
+        }
+      ],
+      memory_update: {
+        scene_summary: '',
+        characters: [], // NOT declared!
+        relationships: [
+          { speakerId: 'ghost_1', listenerId: 'ghost_2', self: 'tớ', other: 'cậu', relationship: 'bạn' }
+        ]
+      }
+    })
+  );
+  assert.equal(hallucinated.ok, true);
+  assert.equal(hallucinated.bubbles[0].speakerId, 'unknown');
+  assert.equal(hallucinated.bubbles[0].listenerId, 'unknown');
+  assert.equal(hallucinated.memoryUpdate.relationships.length, 0);
+  assert.equal(hallucinated.relationshipPolicy.rejected[0].reasonCode, REASON_CODES.UNDECLARED_CHARACTER);
+
+  // Case B: Co-occurrence only (A speaks to unknown, B speaks to unknown -> NO A->B evidence)
+  const coOccur = validateRelationshipUpdates({
+    bubbles: [
+      { order: 1, type: 'speech', speakerId: 'c01', listenerId: 'unknown', emotion: 'neutral', translation: 'Đi thôi.' },
+      { order: 2, type: 'speech', speakerId: 'c02', listenerId: 'unknown', emotion: 'neutral', translation: 'Ừ.' }
+    ],
+    memoryUpdate: {
+      scene_summary: '',
+      characters: [
+        { id: 'c01', name: 'A', aliases: [] },
+        { id: 'c02', name: 'B', aliases: [] }
+      ],
+      relationships: [{ speakerId: 'c01', listenerId: 'c02', self: 'anh', other: 'em', relationship: 'anh em' }]
+    }
+  });
+  assert.equal(coOccur.verifiedEvents.length, 0);
+  assert.equal(coOccur.rejected[0].reasonCode, REASON_CODES.CO_OCCURRENCE_ONLY);
+
+  // Case C: Re-validation after slice merge accepts A->B once merged bubbles contain A->B speech
+  const mergedCheck = revalidateMergedPage({
+    bubbles: [
+      { order: 1, type: 'speech', speakerId: 'c01', listenerId: 'c02', emotion: 'neutral', translation: 'Chào cậu!' }
+    ],
+    memoryUpdate: {
+      scene_summary: '',
+      characters: [
+        { id: 'c01', name: 'A', aliases: [] },
+        { id: 'c02', name: 'B', aliases: [] }
+      ],
+      relationships: [{ speakerId: 'c01', listenerId: 'c02', self: 'tớ', other: 'cậu', relationship: 'bạn' }]
+    }
+  });
+  assert.equal(mergedCheck.relationshipPolicy.verifiedEvents.length, 1);
+  assert.equal(mergedCheck.memoryUpdate.relationships.length, 1);
+
+  // Case D: Repair composite image MUST NEVER emit long-term relationships
+  const repairCheck = revalidateMergedPage({
+    bubbles: [
+      { order: 1, type: 'speech', speakerId: 'c01', listenerId: 'c02', emotion: 'neutral', translation: 'Chào cậu!' }
+    ],
+    memoryUpdate: {
+      scene_summary: '',
+      characters: [
+        { id: 'c01', name: 'A', aliases: [] },
+        { id: 'c02', name: 'B', aliases: [] }
+      ],
+      relationships: [{ speakerId: 'c01', listenerId: 'c02', self: 'tớ', other: 'cậu', relationship: 'bạn' }]
+    },
+    isRepair: true
+  });
+  assert.equal(repairCheck.relationshipPolicy.verifiedEvents.length, 0);
+  assert.equal(
+    repairCheck.relationshipPolicy.rejected[0].reasonCode,
+    REASON_CODES.REPAIR_IMAGE_NO_LONG_TERM_MEMORY
+  );
+});
+
+// --- 3. User Lock 100% Enforcement + Violation Flagging Without Blind String Replace ---
+
+test('User locks: 100% protected in prompt & memory, flags violations without blind string replace in quotes/narration/thoughts', () => {
+  let series = createEmptySeriesMemory('site/locked-test');
+  series = applyUserGlossaryEdit(series, {
+    characters: [
+      { id: 'c01', name: 'Kindaichi', aliases: ['Kim Điền Nhất'], locked: true },
+      { id: 'c02', name: 'Miyuki', aliases: [], locked: false }
+    ],
+    relationships: [
+      { speakerId: 'c01', listenerId: 'c02', self: 'tớ', other: 'cậu', relationship: 'bạn thân', locked: true }
+    ],
+    terms: [{ source: '金田一', target: 'Kindaichi', locked: true }]
+  });
+
+  // 1) Locked entries MUST appear before unlocked items and never be truncated in prompts
+  const manyUnlocked = Array.from({ length: 50 }, (_, i) => ({
+    id: `u${i}`,
+    name: `Extra ${i}`,
+    aliases: [],
+    locked: false
+  }));
+  const prompt = buildTranslationPrompt({
+    stylePreset: 'romance',
+    seriesMemory: { ...series, characters: [...manyUnlocked, ...series.characters] }
+  });
+  assert.match(prompt.userText, /c01: Kindaichi.*\[KHÓA/);
+  assert.match(prompt.userText, /c01 -> c02: tự xưng "tớ", gọi đối phương "cậu".*\[KHÓA/);
+  assert.match(prompt.systemInstruction, /THỨ TỰ ƯU TIÊN/);
+  assert.match(prompt.systemInstruction, /Về rồi à\?/);
+  assert.ok(STYLE_PRESETS.romance && STYLE_PRESETS.historical);
+
+  const repairPrompt = buildMissingTextRepairPrompt({
+    cells: [{ cellId: 'R1' }],
+    seriesMemory: series
+  });
+  assert.match(repairPrompt.systemInstruction, /DỮ LIỆU cần dịch/);
+  assert.match(repairPrompt.systemInstruction, /"relationships": \[\]/);
+  assert.match(repairPrompt.userText, /\[KHÓA/);
+
+  // 2) Violation flagging WITHOUT blind string-replace!
+  const bubbles = [
+    // Speech violating locked tớ/cậu by using tôi/cô -> MUST flag lockedViolation & keep translation untouched!
+    {
+      order: 1,
+      type: 'speech',
+      speakerId: 'c01',
+      listenerId: 'c02',
+      emotion: 'neutral',
+      original: '君に用がある',
+      translation: 'Tôi có chuyện cần nói với cô.'
+    },
+    // Speech quoting someone else ("Tôi không biết") while using tớ/cậu outside quotes -> NO violation!
+    {
+      order: 2,
+      type: 'speech',
+      speakerId: 'c01',
+      listenerId: 'c02',
+      emotion: 'neutral',
+      original: '「私は知らない」ってさ',
+      translation: 'Cậu nghe rồi đấy, hắn bảo "Tôi không biết" cơ mà!'
+    },
+    // Narration & thought bubbles -> MUST NOT be flagged for spoken pronoun pair!
+    {
+      order: 3,
+      type: 'thought',
+      speakerId: 'c01',
+      listenerId: 'c02',
+      emotion: 'tense',
+      original: '俺はどうすれば…',
+      translation: 'Tôi phải làm sao đây…'
+    },
+    {
+      order: 4,
+      type: 'narration',
+      speakerId: 'c01',
+      listenerId: 'c02',
+      emotion: 'neutral',
+      original: '彼は去った',
+      translation: 'Anh ta đã rời đi.'
+    }
+  ];
+
+  const { bubbles: checked, violations } = checkLockedViolations(bubbles, series);
+  // Bubble 1 flagged, translation NOT mutated
+  assert.equal(checked[0].translation, 'Tôi có chuyện cần nói với cô.');
+  assert.equal(checked[0].lockedViolation?.code, 'LOCKED_PRONOUN_VIOLATION');
+  assert.equal(checked[0].needsReview, true);
+  assert.equal(checked[0].verified, false);
+
+  // Bubbles 2, 3, 4 NOT falsely flagged & NOT mutated
+  assert.equal(checked[1].lockedViolation, undefined);
+  assert.equal(checked[2].lockedViolation, undefined);
+  assert.equal(checked[3].lockedViolation, undefined);
+  assert.equal(violations.length, 1);
+
+  // 3) Model proposing to overwrite locked c01->c02 is rejected AND violating bubble cannot be evidence
+  const policy = validateRelationshipUpdates({
+    bubbles: [bubbles[0]],
+    memoryUpdate: {
+      scene_summary: '',
+      characters: [{ id: 'c01', name: 'Kim Điền Nhất', aliases: [] }],
+      relationships: [{ speakerId: 'c01', listenerId: 'c02', self: 'tôi', other: 'cô', relationship: 'lạ' }]
+    },
+    seriesMemory: series
+  });
+  assert.equal(policy.verifiedEvents.length, 0);
+  assert.ok(policy.rejected.some((r) => r.reasonCode === REASON_CODES.LOCKED_CHARACTER_PROTECTED));
+  assert.ok(policy.rejected.some((r) => r.reasonCode === REASON_CODES.LOCKED_RELATIONSHIP_PROTECTED));
+
+  // 4) Character Memory NEVER merges two distinct IDs just because they share a duplicate name
+  const dupNameSeries = mergeSeriesMemory(createEmptySeriesMemory('site/dup'), {
+    characters: [
+      { id: 'c01', name: 'Ken', aliases: [] },
+      { id: 'c02', name: 'Ken', aliases: ['Ken (bố)'] }
+    ],
+    relationships: []
+  });
+  assert.equal(dupNameSeries.characters.length, 2);
+  assert.deepEqual(
+    dupNameSeries.characters.map((c) => c.id),
+    ['c01', 'c02']
+  );
+});
+
+test('Timeline invalidation & separate geometry vs translation cache keys', async () => {
+  const ev1 = createRelationEvent({
+    seriesId: 's1',
+    chapterOrder: 1,
+    pageIndex: 0,
+    bubbleOrder: 1,
+    speakerId: 'c01',
+    listenerId: 'c02',
+    self: 'tớ',
+    other: 'cậu'
+  });
+  const ev2 = createRelationEvent({
+    seriesId: 's1',
+    chapterOrder: 10,
+    pageIndex: 2,
+    bubbleOrder: 1,
+    speakerId: 'c01',
+    listenerId: 'c02',
+    self: 'anh',
+    other: 'em'
+  });
+
+  const inv = invalidateTimelineFrom({
+    events: [ev1, ev2],
+    snapshots: [
+      { chapterOrder: 1, pageIndex: 0, bubbleOrder: 5 },
+      { chapterOrder: 10, pageIndex: 2, bubbleOrder: 1 }
+    ],
+    fromPoint: { chapterOrder: 5, pageIndex: 0, bubbleOrder: 0 }
+  });
+  assert.equal(inv.activeEvents.length, 1);
+  assert.equal(inv.invalidatedEvents.length, 1);
+  assert.equal(inv.invalidatedEvents[0].chapterOrder, 10);
+  assert.equal(inv.snapshots[0].needsReview, undefined);
+  assert.equal(inv.snapshots[1].needsReview, true);
+
+  // Geometry cache key is independent of translation settings (glossary/style/model)
+  const g1 = await buildGeometryCacheKey({ imageHash: 'imgA', slicePlanHash: 'sp1', detectorVersion: 'v1', refinerVersion: 'v1' });
+  const g2 = await buildGeometryCacheKey({ imageHash: 'imgA', slicePlanHash: 'sp1', detectorVersion: 'v1', refinerVersion: 'v1' });
+  const g3 = await buildGeometryCacheKey({ imageHash: 'imgA', slicePlanHash: 'sp1', detectorVersion: 'v2', refinerVersion: 'v1' });
+  assert.equal(g1, g2);
+  assert.notEqual(g1, g3);
+
+  const t1 = await buildCacheKey({
+    imageHash: 'imgA',
+    seriesId: 's1',
+    chapterId: 'ch-1',
+    pageIndex: 0,
+    direction: 'rtl',
+    stylePreset: 'auto',
+    glossaryVersion: 1,
+    contextHash: 'ctx',
+    promptVersion: 'v2.0',
+    pipelineVersion: 'v2.0',
+    provider: 'gemini',
+    model: 'm1',
+    quality: 'balanced',
+    timelineVersion: 1
+  });
+  const t2 = await buildCacheKey({
+    imageHash: 'imgA',
+    seriesId: 's1',
+    chapterId: 'ch-1',
+    pageIndex: 0,
+    direction: 'rtl',
+    stylePreset: 'auto',
+    glossaryVersion: 1,
+    contextHash: 'ctx',
+    promptVersion: 'v2.0',
+    pipelineVersion: 'v2.0',
+    provider: 'gemini',
+    model: 'm1',
+    quality: 'balanced',
+    timelineVersion: 2
+  });
+  assert.notEqual(t1, t2);
+});
+
+// --- 4. DB v1 -> v2 Safe Migration + Delete-Series Full Cleanup + Two-Tab Commit Idempotency ---
+
+test('DB v1 -> v2 safe migration preserves old Glossary/cache/progress, deduplicates two-tab commits, and delete-series cleans all v2 stores', async () => {
+  assert.equal(DB_VERSION, 2);
+  const mockIdb = createMockIndexedDB();
+  globalThis.indexedDB = mockIdb;
+  resetDBConnection();
+
+  // 1) Seed a realistic v1 database BEFORE opening with v2 cache-db.js
+  await new Promise((resolve, reject) => {
+    const req = indexedDB.open('ComicLensDB', 1);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      const tc = db.createObjectStore('translationCache', { keyPath: 'cacheKey' });
+      tc.createIndex('lastAccessAt', 'lastAccessAt');
+      tc.createIndex('seriesId', 'seriesId');
+      const jobs = db.createObjectStore('jobs', { keyPath: 'jobId' });
+      jobs.createIndex('status', 'status');
+      jobs.createIndex('chapterKey', 'chapterKey');
+      jobs.createIndex('updatedAt', 'updatedAt');
+      db.createObjectStore('seriesMemory', { keyPath: 'seriesId' });
+      const cp = db.createObjectStore('chapterProgress', { keyPath: 'key' });
+      cp.createIndex('seriesId', 'seriesId');
+      db.createObjectStore('meta', { keyPath: 'key' });
+    };
+    req.onsuccess = (e) => {
+      const db = e.target.result;
+      const tx = db.transaction(['seriesMemory', 'translationCache', 'chapterProgress', 'meta'], 'readwrite');
+      tx.objectStore('seriesMemory').put({
+        seriesId: 'site/old-series',
+        glossaryVersion: 3,
+        characters: [{ id: 'c01', name: 'LockedHero', aliases: [], locked: true }],
+        relationships: [
+          { speakerId: 'c01', listenerId: 'c02', self: 'tớ', other: 'cậu', relationship: 'bạn', locked: true }
+        ],
+        terms: []
+      });
+      tx.objectStore('translationCache').put({
+        cacheKey: 'legacy-cache-1',
+        seriesId: 'site/old-series',
+        bubbles: [{ order: 1, translation: 'Old cached line' }],
+        lastAccessAt: 1000
+      });
+      tx.objectStore('chapterProgress').put({
+        key: 'site/old-series::ch-1',
+        seriesId: 'site/old-series',
+        chapterId: 'ch-1',
+        lastMainPageIndex: 4,
+        snapshotsByPage: {}
+      });
+      tx.objectStore('meta').put({ key: 'dataEpoch', value: 1 });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    };
+    req.onerror = () => reject(req.error);
+  });
+
+  // 2) Open with v2 cache-db.js -> all v1 data MUST be preserved intact!
+  resetDBConnection();
+  const migratedSeries = await getSeriesMemory('site/old-series');
+  assert.equal(migratedSeries.glossaryVersion, 3);
+  assert.equal(migratedSeries.characters[0].name, 'LockedHero');
+  assert.equal(migratedSeries.characters[0].locked, true);
+
+  const migratedCache = await getCachedTranslation('legacy-cache-1');
+  assert.equal(migratedCache.bubbles[0].translation, 'Old cached line');
+
+  const migratedProgress = await getChapterProgress('site/old-series', 'ch-1');
+  assert.equal(migratedProgress.lastMainPageIndex, 4);
+
+  // 3) Two-tab concurrent commit idempotency: same RelationEvent committed by two jobs -> deduplicated to 1!
+  const seriesA = 'site/two-tab';
+  await saveSeriesMemory(createEmptySeriesMemory(seriesA));
+  await putJob({ jobId: 'tab1-job', seriesId: seriesA, status: 'running', configVersion: 1 });
+  await putJob({ jobId: 'tab2-job', seriesId: seriesA, status: 'running', configVersion: 1 });
+
+  const sharedEvent = createRelationEvent({
+    seriesId: seriesA,
+    chapterOrder: 1,
+    pageIndex: 0,
+    bubbleOrder: 1,
+    speakerId: 'c01',
+    listenerId: 'c02',
+    self: 'tớ',
+    other: 'cậu',
+    relationship: 'bạn thân'
+  });
+
+  const c1 = await commitTranslationCompletion({
+    jobId: 'tab1-job',
+    expectedDataEpoch: 1,
+    expectedConfigVersion: 1,
+    expectedGlossaryVersion: 1,
+    expectedTimelineVersion: 1,
+    seriesId: seriesA,
+    cacheEntry: { cacheKey: 'k-tab1', seriesId: seriesA, bubbles: [] },
+    relationEvents: [sharedEvent],
+    geometryCacheEntry: { geometryKey: 'geo-A', seriesId: seriesA, imageHash: 'imgA', regions: [] },
+    repairState: { key: 'tab1-job::imgA::0', jobId: 'tab1-job', seriesId: seriesA, imageHash: 'imgA', status: 'merged' }
+  });
+  assert.equal(c1.committed, true);
+  assert.equal(c1.insertedEventCount, 1);
+  assert.equal(c1.deduplicatedEventCount, 0);
+  assert.equal(c1.seriesMemory.timelineVersion, 2);
+
+  // Tab 2 commits the exact same event (with updated timelineVersion or without strict timeline check)
+  const c2 = await commitTranslationCompletion({
+    jobId: 'tab2-job',
+    expectedDataEpoch: 1,
+    expectedConfigVersion: 1,
+    expectedGlossaryVersion: 1,
+    seriesId: seriesA,
+    cacheEntry: { cacheKey: 'k-tab2', seriesId: seriesA, bubbles: [] },
+    relationEvents: [sharedEvent]
+  });
+  assert.equal(c2.committed, true);
+  assert.equal(c2.insertedEventCount, 0);
+  assert.equal(c2.deduplicatedEventCount, 1);
+
+  const eventsForA = await listRelationEventsForSeries(seriesA);
+  assert.equal(eventsForA.length, 1); // ZERO duplicates!
+
+  // Stale timelineVersion commit MUST be rejected atomically!
+  await putJob({ jobId: 'stale-tl-job', seriesId: seriesA, status: 'running', configVersion: 1 });
+  const staleRes = await commitTranslationCompletion({
+    jobId: 'stale-tl-job',
+    expectedDataEpoch: 1,
+    expectedConfigVersion: 1,
+    expectedTimelineVersion: 1, // stale! live timelineVersion is 2
+    seriesId: seriesA,
+    relationEvents: [
+      createRelationEvent({
+        seriesId: seriesA,
+        chapterOrder: 2,
+        pageIndex: 0,
+        bubbleOrder: 1,
+        speakerId: 'c01',
+        listenerId: 'c02',
+        self: 'anh',
+        other: 'em'
+      })
+    ]
+  });
+  assert.equal(staleRes.committed, false);
+  assert.equal(staleRes.reason, 'TIMELINE_VERSION_CHANGED');
+  assert.equal((await listRelationEventsForSeries(seriesA)).length, 1);
+
+  // Verify geometry cache & repair state stored
+  assert.ok(await getGeometryCache('geo-A'));
+  assert.ok(await getRepairState('tab1-job::imgA::0'));
+
+  // 4) Delete-series MUST clean seriesMemory, chapterProgress, translationCache, relation_events, geometry_cache, repair_states
+  // while keeping 'site/old-series' completely untouched!
+  await putRelationEvent(
+    createRelationEvent({
+      seriesId: 'site/old-series',
+      chapterOrder: 1,
+      pageIndex: 0,
+      bubbleOrder: 1,
+      speakerId: 'c01',
+      listenerId: 'c02',
+      self: 'tớ',
+      other: 'cậu'
+    })
+  );
+  await putGeometryCache({ geometryKey: 'geo-old', seriesId: 'site/old-series', imageHash: 'imgOld', regions: [] });
+  await putRepairState({ key: 'old::imgOld::0', jobId: 'old-job', seriesId: 'site/old-series', imageHash: 'imgOld', status: 'merged' });
+
+  await clearSeriesData(seriesA);
+
+  assert.equal(await getSeriesMemory(seriesA), null);
+  assert.equal((await listRelationEventsForSeries(seriesA)).length, 0);
+  assert.equal(await getGeometryCache('geo-A'), null);
+  assert.equal(await getRepairState('tab1-job::imgA::0'), null);
+
+  // Other series MUST remain intact
+  assert.ok(await getSeriesMemory('site/old-series'));
+  assert.equal((await listRelationEventsForSeries('site/old-series')).length, 1);
+  assert.ok(await getGeometryCache('geo-old'));
+  assert.ok(await getRepairState('old::imgOld::0'));
+
+  const summary = await getStorageSummary();
+  assert.equal(summary.relationEventCount, 1);
+  assert.equal(summary.geometryCacheCount, 1);
+  assert.equal(summary.repairStateCount, 1);
+});
+
+// --- 5. Stabilization Regression Tests (BUG-01, BUG-02, BUG-04, BUG-05) ---
+
+test('BUG-01: Timeline Memory never leaks future character names, aliases, roles, facts, or later-introduced characters into Ch 5 prompt', () => {
+  const seriesId = 'site/mystery-spoilers';
+  let series = createEmptySeriesMemory(seriesId);
+
+  // Ch 5 p2: mysterious figure first seen
+  series = mergeSeriesMemory(
+    series,
+    {
+      characters: [{ id: 'character_01', name: 'Người bí ẩn', aliases: [] }],
+      relationships: []
+    },
+    { chapterOrder: 5, pageIndex: 2 }
+  );
+
+  // Ch 40 p1: revealed to be the villain
+  series = mergeSeriesMemory(
+    series,
+    {
+      characters: [
+        {
+          id: 'character_01',
+          name: 'Người bí ẩn',
+          aliases: [],
+          role: 'Phản diện',
+          facts: ['Đứng sau vụ án']
+        }
+      ],
+      relationships: []
+    },
+    { chapterOrder: 40, pageIndex: 1 }
+  );
+
+  // Ch 60 p0: a brand new character introduced much later
+  series = mergeSeriesMemory(
+    series,
+    {
+      characters: [{ id: 'character_02', name: 'Trùm Cuối Ch60', aliases: ['Hắc Thủ'] }],
+      relationships: []
+    },
+    { chapterOrder: 60, pageIndex: 0 }
+  );
+
+  // Ch 80 p5: real identity & alias revealed for character_01
+  series = mergeSeriesMemory(
+    series,
+    {
+      characters: [
+        {
+          id: 'character_01',
+          name: 'Tên thật Ch80',
+          aliases: ['Bí danh thật Ch80']
+        }
+      ],
+      relationships: []
+    },
+    { chapterOrder: 80, pageIndex: 5 }
+  );
+
+  // Jump back to Ch 5 p3 (just after Ch 5 p2): ONLY 'Người bí ẩn' visible, ZERO Ch40/60/80 spoilers!
+  const stateCh5 = resolvePrePageTimelineState({
+    seriesMemory: series,
+    events: [],
+    chapterOrder: 5,
+    pageIndex: 3
+  });
+  const ch5Prompt = buildTranslationPrompt({ seriesMemory: stateCh5 });
+  assert.equal(stateCh5.characters.length, 1);
+  assert.equal(stateCh5.characters[0].name, 'Người bí ẩn');
+  assert.deepEqual(stateCh5.characters[0].aliases, []);
+  assert.equal(ch5Prompt.userText.includes('Tên thật Ch80'), false, 'Future real name MUST NOT leak into Ch 5 prompt');
+  assert.equal(ch5Prompt.userText.includes('Bí danh thật Ch80'), false, 'Future alias MUST NOT leak into Ch 5 prompt');
+  assert.equal(ch5Prompt.userText.includes('Phản diện'), false, 'Future role MUST NOT leak into Ch 5 prompt');
+  assert.equal(ch5Prompt.userText.includes('Đứng sau vụ án'), false, 'Future fact MUST NOT leak into Ch 5 prompt');
+  assert.equal(ch5Prompt.userText.includes('Trùm Cuối Ch60'), false, 'Future character MUST NOT leak into Ch 5 prompt');
+
+  // At Ch 40 p2: Ch 40 role & facts visible, Ch 60 & Ch 80 STILL hidden!
+  const stateCh40 = resolvePrePageTimelineState({
+    seriesMemory: series,
+    events: [],
+    chapterOrder: 40,
+    pageIndex: 2
+  });
+  const ch40Prompt = buildTranslationPrompt({ seriesMemory: stateCh40 });
+  assert.equal(ch40Prompt.userText.includes('Phản diện'), true);
+  assert.equal(ch40Prompt.userText.includes('Đứng sau vụ án'), true);
+  assert.equal(ch40Prompt.userText.includes('Tên thật Ch80'), false);
+  assert.equal(ch40Prompt.userText.includes('Trùm Cuối Ch60'), false);
+
+  // At Ch 80 p6: ALL revealed names, aliases, roles, facts, and Ch 60 character visible!
+  const stateCh80 = resolvePrePageTimelineState({
+    seriesMemory: series,
+    events: [],
+    chapterOrder: 80,
+    pageIndex: 6
+  });
+  const ch80Prompt = buildTranslationPrompt({ seriesMemory: stateCh80 });
+  assert.equal(stateCh80.characters.length, 2);
+  assert.equal(ch80Prompt.userText.includes('Tên thật Ch80'), true);
+  assert.equal(ch80Prompt.userText.includes('Bí danh thật Ch80'), true);
+  assert.equal(ch80Prompt.userText.includes('Trùm Cuối Ch60'), true);
+
+  // Direct structured aliases [{ value, revealedAt }] on SeriesMemory also filtered cleanly
+  const directSeries = {
+    ...createEmptySeriesMemory('site/direct'),
+    characters: [
+      {
+        id: 'c01',
+        name: 'Người lạ',
+        firstSeen: { chapterOrder: 5, pageIndex: 2 },
+        aliases: [{ value: 'Tên thật bí mật', revealedAt: { chapterOrder: 80, pageIndex: 5 } }],
+        locked: false
+      }
+    ]
+  };
+  const directCh5 = resolveTimelineStateAt({ seriesMemory: directSeries, chapterOrder: 5, pageIndex: 3 });
+  assert.deepEqual(directCh5.characters[0].aliases, []);
+  const directCh80 = resolveTimelineStateAt({ seriesMemory: directSeries, chapterOrder: 80, pageIndex: 6 });
+  assert.deepEqual(directCh80.characters[0].aliases, ['Tên thật bí mật']);
+});
+
+test('BUG-02: Same-page future event (bubble 9) NEVER leaks into pre-page or earlier-bubble state on retranslate', () => {
+  const seriesId = 'site/same-page';
+  let series = createEmptySeriesMemory(seriesId);
+  series = mergeSeriesMemory(
+    series,
+    {
+      characters: [
+        { id: 'c01', name: 'An', aliases: [] },
+        { id: 'c02', name: 'Bình', aliases: [] }
+      ],
+      relationships: []
+    },
+    { chapterOrder: 1, pageIndex: 0 }
+  );
+
+  // Prior chapter event: tôi - cô
+  const evPrior = createRelationEvent({
+    seriesId,
+    chapterOrder: 1,
+    pageIndex: 0,
+    bubbleOrder: 1,
+    speakerId: 'c01',
+    listenerId: 'c02',
+    self: 'tôi',
+    other: 'cô',
+    relationship: 'đồng nghiệp'
+  });
+
+  // Page 2 has 10 bubbles: bubbles 1..8 use tôi-cô, bubble 9 switches to anh-em!
+  const bubbles = [];
+  for (let i = 1; i <= 8; i++) {
+    bubbles.push({
+      order: i,
+      type: 'speech',
+      emotion: 'neutral',
+      speakerId: 'c01',
+      listenerId: 'c02',
+      original: '...',
+      translation: `Tôi hỏi cô câu số ${i}.`
+    });
+  }
+  bubbles.push({
+    order: 9,
+    type: 'speech',
+    emotion: 'warm',
+    speakerId: 'c01',
+    listenerId: 'c02',
+    original: '好きだ',
+    translation: 'Anh thích em thật lòng đấy!'
+  });
+  bubbles.push({
+    order: 10,
+    type: 'speech',
+    emotion: 'happy',
+    speakerId: 'c01',
+    listenerId: 'c02',
+    original: 'これからもよろしく',
+    translation: 'Từ nay anh sẽ chăm sóc em.'
+  });
+
+  const policy = validateRelationshipUpdates({
+    bubbles,
+    memoryUpdate: {
+      scene_summary: 'Hai người xác nhận tình cảm ở cuối trang.',
+      characters: [],
+      relationships: [{ speakerId: 'c01', listenerId: 'c02', self: 'anh', other: 'em', relationship: 'người yêu' }]
+    },
+    seriesMemory: series,
+    existingRelationships: [{ speakerId: 'c01', listenerId: 'c02', self: 'tôi', other: 'cô' }],
+    timelinePoint: { seriesId, chapterOrder: 2, pageIndex: 2 }
+  });
+  assert.equal(policy.verifiedEvents.length, 1);
+  assert.equal(policy.verifiedEvents[0].bubbleOrder, 9, 'Event MUST be stamped at bubble 9, not bubble 1');
+
+  const evSamePage = createRelationEvent(policy.verifiedEvents[0]);
+  const allEvents = [evPrior, evSamePage];
+
+  // Default resolveTimelineStateAt (without bubbleOrder) AND resolvePrePageTimelineState MUST have 0 same-page future events!
+  const prePageDefault = resolveTimelineStateAt({
+    seriesMemory: series,
+    events: allEvents,
+    chapterOrder: 2,
+    pageIndex: 2
+  });
+  assert.equal(prePageDefault.appliedEventCount, 1, 'Only prior-chapter event applies at page start');
+  assert.equal(prePageDefault.relationships[0].self, 'tôi');
+  assert.equal(prePageDefault.relationships[0].other, 'cô');
+
+  const prePageExplicit = resolvePrePageTimelineState({
+    seriesMemory: series,
+    events: [evSamePage],
+    chapterOrder: 2,
+    pageIndex: 2
+  });
+  assert.equal(prePageExplicit.appliedEventCount, 0, 'Same-page future event count at page start MUST be 0');
+
+  // Before bubble 8 -> still tôi/cô; before bubble 10 -> anh/em; post-page -> anh/em
+  const beforeB8 = resolveBeforeBubbleTimelineState({
+    seriesMemory: series,
+    events: allEvents,
+    chapterOrder: 2,
+    pageIndex: 2,
+    bubbleOrder: 8
+  });
+  assert.equal(beforeB8.relationships[0].self, 'tôi');
+
+  const beforeB10 = resolveBeforeBubbleTimelineState({
+    seriesMemory: series,
+    events: allEvents,
+    chapterOrder: 2,
+    pageIndex: 2,
+    bubbleOrder: 10
+  });
+  assert.equal(beforeB10.relationships[0].self, 'anh');
+  assert.equal(beforeB10.relationships[0].other, 'em');
+
+  const postPage = resolvePostPageTimelineState({
+    seriesMemory: series,
+    events: allEvents,
+    chapterOrder: 2,
+    pageIndex: 2
+  });
+  assert.equal(postPage.relationships[0].self, 'anh');
+});
+
+test('BUG-04: Locked violation / needsReview bubbles are NEVER added to recentLines or leaked through sceneSummary', () => {
+  const pre = {
+    sceneSummary: 'Cảnh trước ổn định.',
+    recentLines: [{ speakerId: 'c01', listenerId: 'c02', translation: 'Anh tới đón em rồi.' }],
+    missingContext: false
+  };
+  const snap = buildPostPageSnapshot(pre, {
+    bubbles: [
+      {
+        order: 1,
+        type: 'speech',
+        speakerId: 'c01',
+        listenerId: 'c02',
+        translation: 'WRONG_PRONOUN_TOI_CO',
+        lockedViolation: { code: 'LOCKED_PRONOUN_VIOLATION', expected: { self: 'anh', other: 'em' }, found: ['tôi', 'cô'] },
+        needsReview: true,
+        verified: false
+      },
+      {
+        order: 2,
+        type: 'speech',
+        speakerId: 'c01',
+        listenerId: 'c02',
+        translation: 'Anh nhớ em lắm.'
+      }
+    ],
+    memoryUpdate: { scene_summary: '' }
+  });
+
+  assert.equal(
+    snap.recentLines.some((l) => l.translation.includes('WRONG_PRONOUN_TOI_CO')),
+    false,
+    'Violating bubble MUST NEVER enter recentLines'
+  );
+  assert.equal(snap.recentLines.length, 2);
+  assert.equal(snap.recentLines[1].translation, 'Anh nhớ em lắm.');
+  assert.equal(snap.hasLockedViolations, true);
+  assert.equal(snap.needsReview, true);
+});
+
+test('BUG-05: invalidateSeriesTimelineFrom marks downstream RelationEvents & ChapterProgress snapshots stale in IndexedDB', async () => {
+  const mockIdb = createMockIndexedDB();
+  globalThis.indexedDB = mockIdb;
+  resetDBConnection();
+
+  const seriesId = 'site/inv-db';
+  await saveSeriesMemory(createEmptySeriesMemory(seriesId));
+  await putRelationEvent(
+    createRelationEvent({
+      seriesId,
+      chapterOrder: 1,
+      pageIndex: 0,
+      bubbleOrder: 1,
+      speakerId: 'c01',
+      listenerId: 'c02',
+      self: 'tớ',
+      other: 'cậu'
+    })
+  );
+  await putRelationEvent(
+    createRelationEvent({
+      seriesId,
+      chapterOrder: 5,
+      pageIndex: 1,
+      bubbleOrder: 2,
+      speakerId: 'c01',
+      listenerId: 'c02',
+      self: 'anh',
+      other: 'em'
+    })
+  );
+  const ch1 = createEmptyChapterState(seriesId, 'ch-1', 1);
+  ch1.snapshotsByPage[0] = { sceneSummary: 'Ch1 p0', recentLines: [], needsReview: false };
+  const ch5 = createEmptyChapterState(seriesId, 'ch-5', 5);
+  ch5.snapshotsByPage[1] = { sceneSummary: 'Ch5 p1', recentLines: [], needsReview: false };
+  await saveChapterProgress(ch1);
+  await saveChapterProgress(ch5);
+
+  const res = await invalidateSeriesTimelineFrom(
+    seriesId,
+    { chapterOrder: 2, pageIndex: 0, bubbleOrder: 0 },
+    { inclusive: true }
+  );
+  assert.equal(res.invalidatedEventCount, 1);
+  assert.equal(res.invalidatedSnapshotCount, 1);
+  assert.equal(res.timelineVersion, 2);
+
+  const events = await listRelationEventsForSeries(seriesId);
+  const evCh1 = events.find((e) => e.chapterOrder === 1);
+  const evCh5 = events.find((e) => e.chapterOrder === 5);
+  assert.equal(evCh1.status, 'verified');
+  assert.equal(evCh5.status, 'invalidated');
+  assert.equal(evCh5.effective, false);
+
+  const storedCh1 = await getChapterProgress(seriesId, 'ch-1');
+  const storedCh5 = await getChapterProgress(seriesId, 'ch-5');
+  assert.equal(storedCh1.snapshotsByPage[0].needsReview, false);
+  assert.equal(storedCh5.snapshotsByPage[1].needsReview, true);
+  assert.equal(storedCh5.snapshotsByPage[1].invalidated, true);
+  assert.equal((await getSeriesMemory(seriesId)).timelineVersion, 2);
+});

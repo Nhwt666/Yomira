@@ -1,0 +1,60 @@
+{
+  "id": "en-p3",
+  "lang": "en",
+  "page": 3,
+  "direction": "ltr",
+  "style": "mystery",
+  "width": 800,
+  "height": 1130,
+  "image": "en-p3.jpg",
+  "items": [
+    {
+      "text": "Marcus, look—the light hurts it!",
+      "type": "speech",
+      "text_box": [
+        108,
+        105,
+        166,
+        470
+      ],
+      "bubble_box": [
+        58,
+        75,
+        217,
+        500
+      ]
+    },
+    {
+      "text": "Keep shining it! I'll seal the gate!",
+      "type": "speech",
+      "text_box": [
+        332,
+        555,
+        389,
+        920
+      ],
+      "bubble_box": [
+        279,
+        525,
+        442,
+        950
+      ]
+    },
+    {
+      "text": "Just one more second... got it!",
+      "type": "speech",
+      "text_box": [
+        655,
+        124,
+        712,
+        483
+      ],
+      "bubble_box": [
+        606,
+        94,
+        761,
+        513
+      ]
+    }
+  ]
+}

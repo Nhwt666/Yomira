@@ -1,0 +1,347 @@
+{
+  "generatedAt": "2026-12-18T13:56:48.101Z",
+  "totalCalls": 4,
+  "maxTokens": 4096,
+  "rates": {
+    "@cf/google/gemma-4-26b-a4b-it": {
+      "in": 9091,
+      "out": 27273,
+      "source": "derived from $0.10/$0.30 per M"
+    },
+    "@cf/meta/llama-4-scout-17b-16e-instruct": {
+      "in": 24545,
+      "out": 77273,
+      "source": "published neurons/M"
+    },
+    "@cf/mistralai/mistral-small-3.1-24b-instruct": {
+      "in": 31876,
+      "out": 50488,
+      "source": "published neurons/M"
+    }
+  },
+  "results": [
+    {
+      "lang": "ja",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "attempts": [
+        {
+          "useSchema": true,
+          "thinking": false,
+          "httpStatus": 200,
+          "latencyMs": 9549,
+          "wallMs": 9590,
+          "resultKeys": [
+            "id",
+            "object",
+            "created",
+            "model",
+            "choices",
+            "service_tier",
+            "usage",
+            "prompt_logprobs",
+            "prompt_token_ids",
+            "prompt_text",
+            "kv_transfer_params",
+            "ec_transfer_params",
+            "metrics"
+          ],
+          "error": null,
+          "usage": {
+            "prompt_tokens": 1004,
+            "completion_tokens": 671,
+            "total_tokens": 1675,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "neurons": 27.42727279663086
+          },
+          "neurons": 27.43,
+          "neuronsSource": "usage.neurons",
+          "tokenRateEstimate": 27,
+          "truncated": false,
+          "parseOk": true,
+          "parseError": null,
+          "score": {
+            "gtCount": 4,
+            "predCount": 4,
+            "detectRecall": 1,
+            "detectPrecision": 1,
+            "meanOcrSim": 1,
+            "meanTextIoU": 0.457,
+            "boxIoU50": 0.25,
+            "boxCenterHit": 1,
+            "orderAccuracy": 1,
+            "vietnameseOk": true,
+            "matched": [
+              {
+                "gt": "おい、待てよ！",
+                "original": "おい、待てよ！",
+                "translation": "Này, đợi đã!",
+                "textIoU": 0.465,
+                "centerHit": true,
+                "ocrSim": 1
+              },
+              {
+                "gt": "もう遅いんだ…",
+                "original": "もう遅いんだ...",
+                "translation": "Muộn mất rồi...",
+                "textIoU": 0.377,
+                "centerHit": true,
+                "ocrSim": 1
+              },
+              {
+                "gt": "ドン",
+                "original": "ドン",
+                "translation": "Rầm",
+                "textIoU": 0.545,
+                "centerHit": true,
+                "ocrSim": 1
+              },
+              {
+                "gt": "どこへ行くつもりだ？",
+                "original": "どこへ行くつもりだ？",
+                "translation": "Định đi đâu đấy?",
+                "textIoU": 0.439,
+                "centerHit": true,
+                "ocrSim": 1
+              }
+            ],
+            "unmatchedGt": []
+          },
+          "rawText": "{\n  \"bubbles\": [\n    {\n      \"order\": 1,\n      \"bubble_box\": [\n        66,\n        706,\n        294,\n        861\n      ],\n      \"text_box\": [\n        77,\n        741,\n        278,\n        833\n      ],\n      \"type\": \"speech\",\n      \"emotion\": \"calling out\",\n      \"speakerId\": \"unknown\",\n      \"listenerId\": \"unknown\",\n      \"confidence\": 1,\n      \"original\": \"おい、待てよ！\",\n      \"translation\": \"Này, đợi đã!\"\n    },\n    {\n      \"order\": 2,\n      \"bubble_box\": [\n        68,\n        167,\n        296,\n        323\n      ],\n      \"text_box\": [\n        83,\n        188,\n        281,\n        305\n      ],\n      \"type\": \"speech\",\n      \"emotion\": \"complaining\",\n      \"speakerId\": \"unknown\",\n      \"listenerId\": \"unknown\",\n      \"confidence\": 1,\n      \"original\": \"もう遅いんだ...\",\n      \"translation\": \"Muộn mất rồi...\"\n    },\n    {\n      \"order\": 3,\n      \"bubble_box\": [\n        581,\n        541,\n        657,\n        724\n      ],\n      \"text_box\": [\n        581,\n        541,\n        657,\n        724\n      ],\n      \"type\": \"sfx\",\n      \"emotion\": \"impact\",\n      \"speakerId\": \"unknown\",\n      \"listenerId\": \"unknown\",\n      \"confidence\": 1,\n      \"original\": \"ドン\",\n      \"translation\": \"Rầm\"\n    },\n    {\n      \"order\": 4,\n      \"bubble_box\": [\n        535,\n        115,\n        851,\n        261\n      ],\n      \"text_box\": [\n        548,\n        163,\n        836,\n        247\n      ],\n      \"type\": \"speech\",\n      \"emotion\": \"questioning\",\n      \"speakerId\": \"unknown\",\n      \"listenerId\": \"unknown\",\n      \"confidence\": 1,\n      \"original\": \"どこへ行くつもりだ？\",\n      \"translation\": \"Định đi đâu đấy?\"\n    }\n  ],\n  \"memory_update\": {\n    \"scene_summary\": \"Hai nhân vật đang đối mặt với nhau. Một người gọi người kia lại vì đã muộn, sau đó có tiếng động mạnh (rầm) và một câu hỏi truy vấn về việc định đi đâu.\",\n    \"characters\": [],\n    \"relationships\": []\n  }\n}"
+        }
+      ]
+    },
+    {
+      "lang": "ko",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "attempts": [
+        {
+          "useSchema": true,
+          "thinking": false,
+          "httpStatus": 200,
+          "latencyMs": 14046,
+          "wallMs": 14059,
+          "resultKeys": [
+            "id",
+            "object",
+            "created",
+            "model",
+            "choices",
+            "usage"
+          ],
+          "error": null,
+          "usage": {
+            "prompt_tokens": 992,
+            "completion_tokens": 546,
+            "total_tokens": 1538,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "neurons": 23.90909194946289
+          },
+          "neurons": 23.91,
+          "neuronsSource": "usage.neurons",
+          "tokenRateEstimate": 24,
+          "truncated": false,
+          "parseOk": true,
+          "parseError": null,
+          "score": {
+            "gtCount": 3,
+            "predCount": 3,
+            "detectRecall": 1,
+            "detectPrecision": 1,
+            "meanOcrSim": 1,
+            "meanTextIoU": 0.407,
+            "boxIoU50": 0,
+            "boxCenterHit": 1,
+            "orderAccuracy": 1,
+            "vietnameseOk": true,
+            "matched": [
+              {
+                "gt": "야, 어디 가는 거야?",
+                "original": "야, 어디 가는 거야?",
+                "translation": "Này, cậu đi đâu đấy?",
+                "textIoU": 0.448,
+                "centerHit": true,
+                "ocrSim": 1
+              },
+              {
+                "gt": "학교 늦었어! 먼저 갈게!",
+                "original": "학교 늦었어! 먼저 갈게!",
+                "translation": "Trễ học mất rồi! Tớ đi trước đây!",
+                "textIoU": 0.499,
+                "centerHit": true,
+                "ocrSim": 1
+              },
+              {
+                "gt": "잠깐만, 같이 가자!",
+                "original": "잠깐만, 같이 가자!",
+                "translation": "Chờ chút, đi cùng nhau đi!",
+                "textIoU": 0.274,
+                "centerHit": true,
+                "ocrSim": 1
+              }
+            ],
+            "unmatchedGt": []
+          },
+          "rawText": "{\n  \"bubbles\": [\n    {\n      \"order\": 1,\n      \"bubble_box\": [\n        54,\n        137,\n        215,\n        371\n      ],\n      \"text_box\": [\n        84,\n        158,\n        186,\n        343\n      ],\n      \"type\": \"speech\",\n      \"emotion\": \"curious\",\n      \"speakerId\": \"unknown_1\",\n      \"listenerId\": \"unknown_2\",\n      \"confidence\": 1,\n      \"original\": \"야, 어디 가는 거야?\",\n      \"translation\": \"Này, cậu đi đâu đấy?\"\n    },\n    {\n      \"order\": 2,\n      \"bubble_box\": [\n        287,\n        485,\n        485,\n        958\n      ],\n      \"text_box\": [\n        344,\n        584,\n        428,\n        800\n      ],\n      \"type\": \"speech\",\n      \"emotion\": \"hurried\",\n      \"speakerId\": \"unknown_2\",\n      \"listenerId\": \"unknown_1\",\n      \"confidence\": 1,\n      \"original\": \"학교 늦었어! 먼저 갈게!\",\n      \"translation\": \"Trễ học mất rồi! Tớ đi trước đây!\"\n    },\n    {\n      \"order\": 3,\n      \"bubble_box\": [\n        635,\n        54,\n        785,\n        311\n      ],\n      \"text_box\": [\n        671,\n        131,\n        745,\n        287\n      ],\n      \"type\": \"speech\",\n      \"emotion\": \"calling_out\",\n      \"speakerId\": \"unknown_1\",\n      \"listenerId\": \"unknown_2\",\n      \"confidence\": 1,\n      \"original\": \"잠깐만, 같이 가자!\",\n      \"translation\": \"Chờ chút, đi cùng nhau đi!\"\n    }\n  ],\n  \"memory_update\": {\n    \"scene_summary\": \"Một nhân vật đang vội vã chạy đi vì sợ trễ học, trong khi nhân vật kia gọi với theo đòi đi cùng.\",\n    \"characters\": [],\n    \"relationships\": []\n  }\n}"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "attempts": [
+        {
+          "useSchema": true,
+          "thinking": false,
+          "httpStatus": 200,
+          "latencyMs": 11157,
+          "wallMs": 11168,
+          "resultKeys": [
+            "id",
+            "object",
+            "created",
+            "model",
+            "choices",
+            "usage"
+          ],
+          "error": null,
+          "usage": {
+            "prompt_tokens": 992,
+            "completion_tokens": 538,
+            "total_tokens": 1530,
+            "prompt_tokens_details": {
+              "cached_tokens": 704
+            },
+            "neurons": 20.49090576171875
+          },
+          "neurons": 20.49,
+          "neuronsSource": "usage.neurons",
+          "tokenRateEstimate": 24,
+          "truncated": false,
+          "parseOk": true,
+          "parseError": null,
+          "score": {
+            "gtCount": 3,
+            "predCount": 3,
+            "detectRecall": 1,
+            "detectPrecision": 1,
+            "meanOcrSim": 1,
+            "meanTextIoU": 0.575,
+            "boxIoU50": 0.667,
+            "boxCenterHit": 1,
+            "orderAccuracy": 1,
+            "vietnameseOk": true,
+            "matched": [
+              {
+                "gt": "三年后，青云山。",
+                "original": "三年后，青云山。",
+                "translation": "Ba năm sau, tại núi Thanh Vân.",
+                "textIoU": 0.71,
+                "centerHit": true,
+                "ocrSim": 1
+              },
+              {
+                "gt": "师兄，你终于回来了！",
+                "original": "师兄，你终于回来了!",
+                "translation": "Sư huynh, cuối cùng huynh cũng về rồi!",
+                "textIoU": 0.603,
+                "centerHit": true,
+                "ocrSim": 1
+              },
+              {
+                "gt": "这次下山，我找到了那把剑。",
+                "original": "这次下山，我找到了那把剑。",
+                "translation": "Lần xuống núi này, đệ đã tìm thấy thanh kiếm đó rồi.",
+                "textIoU": 0.413,
+                "centerHit": true,
+                "ocrSim": 1
+              }
+            ],
+            "unmatchedGt": []
+          },
+          "rawText": "{\n  \"bubbles\": [\n    {\n      \"order\": 1,\n      \"bubble_box\": [\n        44,\n        75,\n        91,\n        354\n      ],\n      \"text_box\": [\n        55,\n        84,\n        81,\n        345\n      ],\n      \"type\": \"narration\",\n      \"emotion\": \"neutral\",\n      \"speakerId\": \"unknown\",\n      \"listenerId\": \"unknown\",\n      \"confidence\": 1,\n      \"original\": \"三年后，青云山。\",\n      \"translation\": \"Ba năm sau, tại núi Thanh Vân.\"\n    },\n    {\n      \"order\": 2,\n      \"bubble_box\": [\n        146,\n        488,\n        284,\n        966\n      ],\n      \"text_box\": [\n        166,\n        535,\n        264,\n        918\n      ],\n      \"type\": \"speech\",\n      \"emotion\": \"excited\",\n      \"speakerId\": \"unknown\",\n      \"listenerId\": \"unknown\",\n      \"confidence\": 1,\n      \"original\": \"师兄，你终于回来了!\",\n      \"translation\": \"Sư huynh, cuối cùng huynh cũng về rồi!\"\n    },\n    {\n      \"order\": 3,\n      \"bubble_box\": [\n        602,\n        45,\n        754,\n        454\n      ],\n      \"text_box\": [\n        618,\n        64,\n        738,\n        434\n      ],\n      \"type\": \"speech\",\n      \"emotion\": \"determined\",\n      \"speakerId\": \"unknown\",\n      \"listenerId\": \"unknown\",\n      \"confidence\": 1,\n      \"original\": \"这次下山，我找到了那把剑。\",\n      \"translation\": \"Lần xuống núi này, đệ đã tìm thấy thanh kiếm đó rồi.\"\n    }\n  ],\n  \"memory_update\": {\n    \"scene_summary\": \"Ba năm sau tại núi Thanh Vân, một người đệ đệ vui mừng chào đón sư huynh trở về và thông báo đã tìm thấy thanh kiếm mục tiêu.\",\n    \"characters\": [],\n    \"relationships\": []\n  }\n}"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "attempts": [
+        {
+          "useSchema": true,
+          "thinking": false,
+          "httpStatus": 200,
+          "latencyMs": 30293,
+          "wallMs": 30306,
+          "resultKeys": [
+            "id",
+            "object",
+            "created",
+            "model",
+            "choices",
+            "usage"
+          ],
+          "error": null,
+          "usage": {
+            "prompt_tokens": 992,
+            "completion_tokens": 505,
+            "total_tokens": 1497,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "neurons": 22.790908813476562
+          },
+          "neurons": 22.79,
+          "neuronsSource": "usage.neurons",
+          "tokenRateEstimate": 23,
+          "truncated": false,
+          "parseOk": true,
+          "parseError": null,
+          "score": {
+            "gtCount": 3,
+            "predCount": 3,
+            "detectRecall": 1,
+            "detectPrecision": 1,
+            "meanOcrSim": 1,
+            "meanTextIoU": 0.705,
+            "boxIoU50": 1,
+            "boxCenterHit": 1,
+            "orderAccuracy": 1,
+            "vietnameseOk": true,
+            "matched": [
+              {
+                "gt": "Meanwhile, at the old lighthouse...",
+                "original": "Meanwhile, at the old lighthouse...",
+                "translation": "Trong khi đó, tại ngọn hải đăng cũ...",
+                "textIoU": 0.677,
+                "centerHit": true,
+                "ocrSim": 1
+              },
+              {
+                "gt": "Wait! Don't open that door!",
+                "original": "Wait! Don't open that door!",
+                "translation": "Khoan đã! Đừng mở cánh cửa đó!",
+                "textIoU": 0.673,
+                "centerHit": true,
+                "ocrSim": 1
+              },
+              {
+                "gt": "Too late... it's already awake.",
+                "original": "Too late... it's already awake.",
+                "translation": "Muộn rồi... nó tỉnh dậy rồi.",
+                "textIoU": 0.764,
+                "centerHit": true,
+                "ocrSim": 1
+              }
+            ],
+            "unmatchedGt": []
+          },
+          "rawText": "{\n  \"bubbles\": [\n    {\n      \"order\": 1,\n      \"bubble_box\": [45, 83, 111, 524],\n      \"text_box\": [55, 115, 101, 492],\n      \"type\": \"narration\",\n      \"emotion\": \"neutral\",\n      \"speakerId\": \"unknown\",\n      \"listenerId\": \"unknown\",\n      \"confidence\": 1,\n      \"original\": \"Meanwhile, at the old lighthouse...\",\n      \"translation\": \"Trong khi đó, tại ngọn hải đăng cũ...\"\n    },\n    {\n      \"order\": 2,\n      \"bubble_box\": [166, 512, 299, 905],\n      \"text_box\": [181, 553, 253, 864],\n      \"type\": \"speech\",\n      \"emotion\": \"panic\",\n      \"speakerId\": \"unknown\",\n      \"listenerId\": \"unknown\",\n      \"confidence\": 1,\n      \"original\": \"Wait! Don't open that door!\",\n      \"translation\": \"Khoan đã! Đừng mở cánh cửa đó!\"\n    },\n    {\n      \"order\": 3,\n      \"bubble_box\": [612, 31, 767, 467],\n      \"text_box\": [654, 158, 711, 439],\n      \"type\": \"speech\",\n      \"emotion\": \"dread\",\n      \"speakerId\": \"unknown\",\n      \"listenerId\": \"unknown\",\n      \"confidence\": 1,\n      \"original\": \"Too late... it's already awake.\",\n      \"translation\": \"Muộn rồi... nó tỉnh dậy rồi.\"\n    }\n  ],\n  \"memory_update\": {\n    \"scene_summary\": \"Tại một ngọn hải đăng cũ, một nhân vật đang hốt hoảng ngăn cản người khác mở cửa, nhưng mọi chuyện đã quá muộn vì một thứ gì đó đã thức tỉnh.\",\n    \"characters\": [],\n    \"relationships\": []\n  }\n}"
+        }
+      ]
+    }
+  ]
+}

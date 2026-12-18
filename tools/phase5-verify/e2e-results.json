@@ -1,0 +1,150 @@
+{
+  "startedAt": "2026-12-18T17:00:51.384Z",
+  "readerUrl": "http://127.0.0.1:59011/manga/e2e-demo/chapter-1",
+  "checks": {
+    "freshInstall": {
+      "ok": true,
+      "activeLane": "guest_free",
+      "consentedLanes": {
+        "guest_free": false,
+        "openrouter_oauth": false,
+        "byok": false,
+        "local_ai": false
+      },
+      "permittedLanes": [],
+      "zeroKeys": true,
+      "zeroNetworkCallsBeforeOptIn": true,
+      "manifestHostPermissions": {
+        "gateway": true,
+        "openrouter": true
+      },
+      "laneOptions": [
+        "guest_free",
+        "openrouter_oauth",
+        "byok",
+        "local_ai"
+      ]
+    },
+    "popupLaneUI": {
+      "ok": true,
+      "visibility": {
+        "guest_free": {
+          "guest": true,
+          "oauth": false,
+          "byok": false,
+          "endpoint": false
+        },
+        "openrouter_oauth": {
+          "guest": false,
+          "oauth": true,
+          "byok": false,
+          "endpoint": false
+        },
+        "byok": {
+          "guest": false,
+          "oauth": false,
+          "byok": true,
+          "endpoint": false
+        },
+        "local_ai": {
+          "guest": false,
+          "oauth": false,
+          "byok": true,
+          "endpoint": true
+        }
+      }
+    },
+    "openRouterOAuthPKCE": {
+      "ok": true,
+      "authorizeOriginPath": "https://openrouter.ai/auth",
+      "callbackUrl": "https://oceebmbngjgiapnnlgidldnfhkkbiiec.chromiumapp.org/openrouter-callback",
+      "codeChallengeMethod": "S256",
+      "codeChallengeLength": 43,
+      "connectedAfterCancel": false
+    },
+    "guestOptIn": {
+      "ok": true,
+      "activeLane": "guest_free",
+      "consentedLanes": {
+        "guest_free": true,
+        "openrouter_oauth": false,
+        "byok": false,
+        "local_ai": false
+      },
+      "permittedLanes": [
+        "guest_free"
+      ]
+    },
+    "mode1Callout": {
+      "ok": true,
+      "translateCalls": 1,
+      "modelsCalls": 1,
+      "status": "Hoàn tất trang 1 (4 thoại · @cf/google/gemma-4-26b-a4b-it).Trang 1/1Free Guest · Cloudflare Workers AI (Auto) · 1 req · 1891 tok",
+      "textSample": "#2worriedMuộn mất rồi...#3questioningĐịnh đi đâu đấy?#1shoutingNày, đợi đã!#4 SFXimpactRầmĐã dịch↻ Dịch lại",
+      "childCount": 2,
+      "calloutCards": 0
+    },
+    "mode2SmartMask": {
+      "ok": true,
+      "extraTranslateCalls": 0,
+      "childCount": 2,
+      "textSample": "Này,đợiđã!Muộnmấtrồi...Địnhđiđâuđấy?RầmĐã dịch↻ Dịch lại"
+    },
+    "modeSwitchZeroRequests": {
+      "ok": true,
+      "originalModeTranslationHidden": true,
+      "originalModeRemainingNonBadgeText": "",
+      "translateCallsTotal": 1,
+      "extraRequestsOnModeSwitch": 0
+    },
+    "zeroConsoleErrors": {
+      "ok": true,
+      "counts": {
+        "sw": 0,
+        "popup": 0,
+        "reader": 0
+      }
+    }
+  },
+  "consoleErrors": {
+    "sw": [],
+    "popup": [],
+    "reader": []
+  },
+  "swGatewayRequests": [
+    {
+      "ts": 1797613256031,
+      "method": "GET",
+      "url": "https://comiclens-guest-gateway.nhutlmao251.workers.dev/v1/models"
+    },
+    {
+      "ts": 1797613256298,
+      "method": "POST",
+      "url": "https://comiclens-guest-gateway.nhutlmao251.workers.dev/v1/translate"
+    }
+  ],
+  "oauthObservedUrls": [
+    {
+      "targetId": "F41633F98D0D5B89B97B71EB06FFA384",
+      "url": "https://openrouter.ai/auth?callback_url=https%3A%2F%2Foceebmbngjgiapnnlgidldnfhkkbiiec.chromiumapp.org%2Fopenrouter-callback&code_challenge=_R9miu2RnNqjRYuF4SO_btq7tRFK5CEso-bff7QsR_U&code_challenge_method=S256"
+    }
+  ],
+  "screenshots": [
+    {
+      "path": "C:\\Users\\nhuth\\.gemini\\antigravity\\brain\\94e4e56d-918f-47ae-835d-06feda5205b7\\e2e-01-popup-fresh.png",
+      "description": "Real Chrome 159 fresh install Popup UI (guest_free unconsented, zero API keys)"
+    },
+    {
+      "path": "C:\\Users\\nhuth\\.gemini\\antigravity\\brain\\94e4e56d-918f-47ae-835d-06feda5205b7\\e2e-02-mode1-callout.png",
+      "description": "Real Chrome 159 E2E Mode 1 (Callout) translated live via deployed Cloudflare Free Guest Gateway"
+    },
+    {
+      "path": "C:\\Users\\nhuth\\.gemini\\antigravity\\brain\\94e4e56d-918f-47ae-835d-06feda5205b7\\e2e-03-mode2-smartmask.png",
+      "description": "Real Chrome 159 E2E Mode 2 (Smart Mask) switched with 0 extra AI requests"
+    }
+  ],
+  "chromeVersion": "Chrome/159.0.8154.112",
+  "extId": "oceebmbngjgiapnnlgidldnfhkkbiiec",
+  "allPassed": true,
+  "finishedAt": "2026-12-18T17:01:18.146Z"
+}

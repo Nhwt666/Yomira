@@ -1,0 +1,57 @@
+{
+  "lang": "en",
+  "direction": "ltr",
+  "width": 800,
+  "height": 1130,
+  "image": "en.jpg",
+  "items": [
+    {
+      "text": "Meanwhile, at the old lighthouse...",
+      "type": "narration",
+      "text_box": [
+        44,
+        81,
+        97,
+        494
+      ],
+      "bubble_box": [
+        35,
+        50,
+        106,
+        525
+      ]
+    },
+    {
+      "text": "Wait! Don't open that door!",
+      "type": "speech",
+      "text_box": [
+        177,
+        569,
+        239,
+        894
+      ],
+      "bubble_box": [
+        133,
+        538,
+        283,
+        925
+      ]
+    },
+    {
+      "text": "Too late... it's already awake.",
+      "type": "speech",
+      "text_box": [
+        650,
+        131,
+        712,
+        469
+      ],
+      "bubble_box": [
+        602,
+        100,
+        761,
+        500
+      ]
+    }
+  ]
+}

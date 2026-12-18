@@ -1,0 +1,60 @@
+{
+  "id": "ja-p3",
+  "lang": "ja",
+  "page": 3,
+  "direction": "rtl",
+  "style": "slice_of_life",
+  "width": 800,
+  "height": 1130,
+  "image": "ja-p3.jpg",
+  "items": [
+    {
+      "text": "健二！無茶をするな！",
+      "type": "speech",
+      "text_box": [
+        71,
+        775,
+        319,
+        819
+      ],
+      "bubble_box": [
+        53,
+        700,
+        336,
+        894
+      ]
+    },
+    {
+      "text": "心配するな、すぐ戻る。",
+      "type": "speech",
+      "text_box": [
+        72,
+        213,
+        344,
+        256
+      ],
+      "bubble_box": [
+        62,
+        138,
+        354,
+        331
+      ]
+    },
+    {
+      "text": "こうして二人は別れた。",
+      "type": "narration",
+      "text_box": [
+        555,
+        574,
+        582,
+        901
+      ],
+      "bubble_box": [
+        531,
+        538,
+        606,
+        938
+      ]
+    }
+  ]
+}

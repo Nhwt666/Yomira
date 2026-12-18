@@ -1,0 +1,57 @@
+{
+  "lang": "zh",
+  "direction": "ltr",
+  "width": 800,
+  "height": 1130,
+  "image": "zh.jpg",
+  "items": [
+    {
+      "text": "三年后，青云山。",
+      "type": "narration",
+      "text_box": [
+        51,
+        98,
+        82,
+        378
+      ],
+      "bubble_box": [
+        35,
+        50,
+        97,
+        425
+      ]
+    },
+    {
+      "text": "师兄，你终于回来了！",
+      "type": "speech",
+      "text_box": [
+        170,
+        556,
+        237,
+        894
+      ],
+      "bubble_box": [
+        124,
+        525,
+        283,
+        925
+      ]
+    },
+    {
+      "text": "这次下山，我找到了那把剑。",
+      "type": "speech",
+      "text_box": [
+        642,
+        119,
+        704,
+        481
+      ],
+      "bubble_box": [
+        584,
+        88,
+        761,
+        513
+      ]
+    }
+  ]
+}

@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ComicLens AI — Demo Reader (Mode 1 Callout & Mode 2 Smart Mask)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px 16px 140px;
+      background: #0b0f19;
+      color: #e2e8f0;
+      font: 14px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+    }
+    .demo-header {
+      max-width: 720px;
+      margin: 0 auto 24px;
+      background: #131c31;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 10px;
+      padding: 12px 16px;
+    }
+    .demo-header h1 { margin: 0 0 6px; font-size: 16px; color: #38bdf8; }
+    .demo-header p { margin: 0; font-size: 12.5px; color: #94a3b8; }
+    .demo-controls {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .demo-controls button {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font: 600 12px inherit;
+      cursor: pointer;
+    }
+    .demo-controls button:hover { border-color: #38bdf8; background: #334155; }
+    .reader-column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 44px;
+    }
+    .page-frame {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .page-label {
+      font-size: 11.5px;
+      color: #94a3b8;
+    }
+    .manga-img {
+      display: block;
+      width: 620px;
+      max-width: 100%;
+      height: auto;
+      border-radius: 4px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+      background: #1e293b;
+    }
+    .contain-test-img {
+      width: 720px;
+      max-width: 100%;
+      height: 440px;
+      padding: 16px;
+      object-fit: contain;
+      object-position: 50% 50%;
+      background: #1e293b;
+      border: 2px dashed rgba(148, 163, 184, 0.4);
+      border-radius: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="demo-header">
+    <h1>ComicLens AI — Trang Kiểm Thử Trực Quan (Dữ liệu Mock Cố Định)</h1>
+    <p>
+      Dùng trực tiếp <code>overlay-renderer.js</code> và <code>floating-toolbar.js</code> thật của extension.
+      Chuyển đổi <strong>Bản gốc ↔ Callout (Mode 1) ↔ Đè chữ (Mode 2)</strong>, bật/tắt <strong>SFX</strong>,
+      nhấn <strong>Alt+T</strong> hoặc giữ <strong>Alt</strong> để soi bản gốc — đếm request AI luôn giữ ở <strong>0</strong> khi đổi Mode.
+    </p>
+    <div class="demo-controls">
+      <button id="demo-mode-orig" type="button">Mode 0: Bản gốc</button>
+      <button id="demo-mode-callout" type="button">Mode 1: Callout (Ảnh 1)</button>
+      <button id="demo-mode-mask" type="button">Mode 2: Smart Mask (Ảnh 2)</button>
+      <button id="demo-toggle-sfx" type="button">Bật/Tắt SFX</button>
+      <span id="demo-req-counter" style="font-size:12px;color:#38bdf8;font-weight:700;">AI requests sau khi có kết quả: 0</span>
+    </div>
+  </div>
+
+  <div class="reader-column">
+    <div class="page-frame">
+      <div class="page-label">Trang 1 — Manga Nhật (RTL): Bong bóng trắng, bong bóng nền tối, hộp dẫn chuyện, SFX đè tranh phức tạp &amp; bong bóng siêu nhỏ rơi về Callout</div>
+      <img id="page-1" class="manga-img" alt="Demo Manga Page 1">
+    </div>
+
+    <div class="page-frame">
+      <div class="page-label">Trang 2 — Kiểm chứng tọa độ với <code>object-fit: contain</code> + padding + nền tối</div>
+      <img id="page-2" class="contain-test-img" alt="Demo Manga Page 2">
+    </div>
+
+    <div class="page-frame">
+      <div class="page-label">Trang 3 — Webtoon dọc dài (620×2400px) với <code>captureRegion</code> giữa trang (y = 820..1620px)</div>
+      <img id="page-3" class="manga-img" alt="Demo Webtoon Page 3 Partial Capture">
+    </div>
+  </div>
+
+  <script src="../src/content/overlay-renderer.js"></script>
+  <script src="../src/content/floating-toolbar.js"></script>
+  <script>
+    (() => {
+      const { OverlayRenderer, FloatingToolbar } = window.__COMICLENS_NS__;
+
+      // 1. Synthesize Page 1 comic artwork on a canvas -> <img>
+      function buildPage1DataUrl() {
+        const c = document.createElement('canvas');
+        c.width = 680;
+        c.height = 920;
+        const ctx = c.getContext('2d');
+
+        // Paper background
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillRect(0, 0, 680, 920);
+
+        // Panel 1 (Top wide): Visitation scene
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(24, 24, 632, 340);
+        // Crosshatch shading artwork
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1;
+        for (let i = 24; i < 656; i += 14) {
+          ctx.beginPath();
+          ctx.moveTo(i, 24);
+          ctx.lineTo(i - 40, 364);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(24, 24, 632, 340);
+
+        // Bubble 1 (Right-top white speech bubble)
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(515, 165, 115, 110, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.fillStyle = '#111827';
+        ctx.font = 'bold 26px serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('もう', 515, 140);
+        ctx.fillText('経った', 515, 175);
+        ctx.fillText('のか！', 515, 210);
+
+        // Bubble 2 (Left-top white speech bubble)
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(175, 175, 128, 118, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#111827';
+        ctx.font = 'bold 20px serif';
+        ctx.fillText('あんまり', 175, 130);
+        ctx.fillText('来れなくて', 175, 162);
+        ctx.fillText('ゴメンな', 175, 194);
+        ctx.fillText('感謝してるよ', 175, 226);
+
+        // Panel 2 (Bottom-left): Dark emotional thought + SFX over dramatic art
+        const grad = ctx.createLinearGradient(24, 390, 340, 890);
+        grad.addColorStop(0, '#334155');
+        grad.addColorStop(1, '#0f172a');
+        ctx.fillStyle = grad;
+        ctx.fillRect(24, 390, 310, 500);
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(24, 390, 310, 500);
+
+        // SFX drawn directly over dramatic art (complex background!)
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '900 54px serif';
+        ctx.fillText('ぬっ…', 178, 495);
+
+        // Bubble 3: Dark inverted monologue bubble
+        ctx.fillStyle = '#111827';
+        ctx.beginPath();
+        ctx.ellipse(175, 705, 120, 125, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 19px serif';
+        ctx.fillText('俺のせいで', 175, 680);
+        ctx.fillText('ここにいる', 175, 712);
+        ctx.fillText('ってのに…', 175, 744);
+
+        // Panel 3 (Bottom-right): Tiny tight bubble + Narration box
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(354, 390, 302, 500);
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(354, 390, 302, 500);
+
+        // Bubble 4: Normal white exclamation
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(515, 515, 112, 95, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#111827';
+        ctx.font = 'bold 26px serif';
+        ctx.fillText('千家…！', 515, 522);
+
+        // Bubble 5: Tiny bubble (forces fallback to Callout in Mode 2 because long VN text won't fit >= 12px!)
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(425, 670, 52, 34, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#111827';
+        ctx.font = 'bold 14px serif';
+        ctx.fillText('何言ってんだよ', 425, 675);
+
+        // Bubble 6: Narration box at bottom
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(374, 760, 262, 108);
+        ctx.strokeRect(374, 760, 262, 108);
+        ctx.fillStyle = '#111827';
+        ctx.font = 'bold 18px serif';
+        ctx.fillText('金田一の高校時代の同級生', 505, 800);
+        ctx.fillText('千家 貴司 (44)', 505, 836);
+
+        return c.toDataURL('image/png');
+      }
+
+      // 2. Synthesize Page 2 (portrait image rendered inside wide box with object-fit: contain)
+      function buildPage2DataUrl() {
+        const c = document.createElement('canvas');
+        c.width = 480;
+        c.height = 720;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, 0, 480, 720);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(12, 12, 456, 696);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(240, 210, 160, 110, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.fillStyle = '#111827';
+        ctx.font = 'bold 26px serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('このガキ…', 240, 195);
+        ctx.fillText('まだわかってない', 240, 232);
+
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(60, 460, 360, 150);
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.strokeRect(60, 460, 360, 150);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 22px serif';
+        ctx.fillText('どうする！？', 240, 520);
+        ctx.fillText('今ならまだ隠せるが…', 240, 560);
+
+        return c.toDataURL('image/png');
+      }
+
+      // 3. Synthesize Page 3 (tall 620x2400 Webtoon strip testing middle captureRegion y=820..1620)
+      function buildPage3DataUrl() {
+        const c = document.createElement('canvas');
+        c.width = 620;
+        c.height = 2400;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, 620, 2400);
+
+        // Top panel (outside captureRegion: y = 24..780)
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(24, 24, 572, 756);
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(24, 24, 572, 756);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Khung trên (y = 24..780 — ngoài vùng chụp, giữ bản gốc)', 310, 80);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(310, 380, 170, 90, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.fillStyle = '#111827';
+        ctx.font = 'bold 26px serif';
+        ctx.fillText('오늘 밤이 결전이다', 310, 390);
+
+        // Middle captured region (y = 820..1620, height 800)
+        const midGrad = ctx.createLinearGradient(0, 820, 0, 1620);
+        midGrad.addColorStop(0, '#334155');
+        midGrad.addColorStop(1, '#1e293b');
+        ctx.fillStyle = midGrad;
+        ctx.fillRect(24, 820, 572, 800);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([10, 6]);
+        ctx.strokeRect(10, 820, 600, 800);
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#7dd3fc';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('captureRegion: y = 820..1620 / 2400px', 28, 846);
+
+        // Captured Bubble 1 (white ellipse: center 210,990, rx=145, ry=85 -> y: 905..1075, x: 65..355)
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(210, 990, 145, 85, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.fillStyle = '#111827';
+        ctx.font = 'bold 26px serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('잠깐만!', 210, 980);
+        ctx.fillText('거기 서!', 210, 1016);
+
+        // Captured SFX (over dramatic background: y: 1160..1224, x: 105..335)
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '900 44px serif';
+        ctx.fillText('휘이잉…', 220, 1205);
+
+        // Captured Bubble 2 (dark ellipse: center 415,1380, rx=155, ry=95 -> y: 1285..1475, x: 260..570)
+        ctx.fillStyle = '#111827';
+        ctx.beginPath();
+        ctx.ellipse(415, 1380, 155, 95, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 24px serif';
+        ctx.fillText('이 길로 가면', 415, 1370);
+        ctx.fillText('함정이야…', 415, 1406);
+
+        // Bottom panel (outside captureRegion: y = 1660..2376)
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(24, 1660, 572, 716);
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(24, 1660, 572, 716);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText('Khung dưới (y = 1660..2376 — ngoài vùng chụp, giữ bản gốc)', 310, 1720);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(310, 2020, 160, 85, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.fillStyle = '#111827';
+        ctx.font = 'bold 26px serif';
+        ctx.fillText('서둘러야 해…!', 310, 2030);
+
+        return c.toDataURL('image/png');
+      }
+
+      const img1 = document.getElementById('page-1');
+      const img2 = document.getElementById('page-2');
+      const img3 = document.getElementById('page-3');
+      img1.src = buildPage1DataUrl();
+      img2.src = buildPage2DataUrl();
+      img3.src = buildPage3DataUrl();
+
+      const mockPage1 = {
+        model: 'gemini-3.5-flash-lite (mock)',
+        bubbles: [
+          {
+            order: 1,
+            bubble_box: [62, 595, 296, 922],
+            text_box: [110, 645, 250, 875],
+            type: 'speech',
+            emotion: 'surprised',
+            speakerId: 'c01',
+            listenerId: 'c02',
+            original: 'もう経ったのか！',
+            translation: 'Đã lâu thế rồi cơ à!',
+            style: {
+              canSmartMask: true,
+              bgRgb: [255, 255, 255],
+              textRgb: [17, 24, 39],
+              maskBox: [96, 628, 262, 892],
+              safeTextBox: [85, 622, 272, 898]
+            }
+          },
+          {
+            order: 2,
+            bubble_box: [65, 72, 315, 442],
+            text_box: [110, 115, 270, 395],
+            type: 'speech',
+            emotion: 'apologetic',
+            speakerId: 'c02',
+            listenerId: 'c01',
+            original: 'あんまり来れなくてゴメンな…感謝してるよ',
+            translation: 'Xin lỗi vì đã không thể đến thường xuyên nhé. Dù sao cậu cũng là người bạn duy nhất đến đây, tớ rất biết ơn đấy.',
+            style: {
+              canSmartMask: true,
+              bgRgb: [255, 255, 255],
+              textRgb: [17, 24, 39],
+              maskBox: [100, 105, 280, 410],
+              safeTextBox: [100, 118, 280, 398]
+            }
+          },
+          {
+            order: 3,
+            bubble_box: null,
+            text_box: [465, 110, 565, 410],
+            type: 'sfx',
+            emotion: 'tense',
+            speakerId: 'unknown',
+            listenerId: 'unknown',
+            original: 'ぬっ…',
+            translation: 'LÙ LÙ…',
+            style: { canSmartMask: false }
+          },
+          {
+            order: 4,
+            bubble_box: [458, 595, 658, 920],
+            text_box: [515, 645, 600, 870],
+            type: 'speech',
+            emotion: 'shocked',
+            speakerId: 'c01',
+            listenerId: 'c02',
+            original: '千家…！',
+            translation: 'Senge…!',
+            style: {
+              canSmartMask: true,
+              bgRgb: [255, 255, 255],
+              textRgb: [17, 24, 39],
+              maskBox: [500, 635, 615, 882],
+              safeTextBox: [485, 625, 630, 892]
+            }
+          },
+          {
+            order: 5,
+            bubble_box: [635, 84, 898, 430],
+            text_box: [705, 130, 825, 385],
+            type: 'thought',
+            emotion: 'guilty',
+            speakerId: 'c01',
+            listenerId: 'c02',
+            original: '俺のせいでここにいるってのに…',
+            translation: 'Dù tớ biết là cậu ở đây là vì lỗi của tớ…',
+            style: {
+              canSmartMask: true,
+              bgRgb: [17, 24, 39],
+              textRgb: [248, 250, 252],
+              maskBox: [690, 120, 840, 395],
+              safeTextBox: [675, 115, 855, 400]
+            }
+          },
+          {
+            order: 6,
+            bubble_box: [692, 550, 766, 700],
+            text_box: [705, 562, 752, 688],
+            type: 'speech',
+            emotion: 'angry',
+            speakerId: 'c01',
+            listenerId: 'c02',
+            original: '何言ってんだよ…！',
+            translation: 'Cậu đang nói cái quái gì vậy hả, sao lại nghĩ như thế được cơ chứ?!',
+            style: {
+              canSmartMask: true,
+              bgRgb: [255, 255, 255],
+              textRgb: [17, 24, 39],
+              maskBox: [700, 560, 758, 690],
+              safeTextBox: [700, 560, 758, 690]
+            }
+          },
+          {
+            order: 7,
+            bubble_box: [828, 554, 942, 932],
+            text_box: [845, 570, 925, 916],
+            type: 'narration',
+            emotion: 'neutral',
+            speakerId: 'unknown',
+            listenerId: 'unknown',
+            original: '金田一の高校時代の同級生 千家貴司(44)',
+            translation: 'Bạn học thời trung học của Kindaichi — Senge Takashi (44 tuổi).',
+            style: {
+              canSmartMask: true,
+              bgRgb: [255, 255, 255],
+              textRgb: [17, 24, 39],
+              maskBox: [838, 565, 934, 922],
+              safeTextBox: [836, 564, 935, 924]
+            }
+          }
+        ]
+      };
+
+      const mockPage2 = {
+        model: 'gemini-3.5-flash-lite (mock)',
+        bubbles: [
+          {
+            order: 1,
+            bubble_box: [145, 175, 440, 825],
+            text_box: [220, 235, 365, 765],
+            type: 'thought',
+            emotion: 'sarcastic',
+            speakerId: 'c01',
+            listenerId: 'unknown',
+            original: 'このガキ…まだわかってない',
+            translation: 'Thằng nhóc này còn chưa hiểu mình vừa gây ra chuyện gì…',
+            style: {
+              canSmartMask: true,
+              bgRgb: [255, 255, 255],
+              textRgb: [17, 24, 39],
+              maskBox: [200, 225, 385, 775],
+              safeTextBox: [190, 220, 395, 780]
+            }
+          },
+          {
+            order: 2,
+            bubble_box: [642, 130, 845, 870],
+            text_box: [680, 170, 810, 830],
+            type: 'thought',
+            emotion: 'tense',
+            speakerId: 'c01',
+            listenerId: 'unknown',
+            original: 'どうする！？今ならまだ隠せるが…',
+            translation: 'Làm sao giờ?! Tầm này vẫn còn giấu nó đi được, nhưng mà…',
+            style: {
+              canSmartMask: true,
+              bgRgb: [17, 24, 39],
+              textRgb: [248, 250, 252],
+              maskBox: [665, 155, 825, 845],
+              safeTextBox: [660, 150, 830, 850]
+            }
+          }
+        ]
+      };
+
+      const mockPage3 = {
+        model: 'gemini-3.5-flash-lite (mock · captureRegion)',
+        isPartialCapture: true,
+        captureRegion: {
+          offsetX: 0,
+          offsetY: 820,
+          width: 620,
+          height: 800,
+          fullWidth: 620,
+          fullHeight: 2400
+        },
+        bubbles: [
+          {
+            order: 1,
+            bubble_box: [106, 105, 319, 573],
+            text_box: [145, 160, 280, 518],
+            type: 'speech',
+            emotion: 'urgent',
+            speakerId: 'c01',
+            listenerId: 'c02',
+            original: '잠깐만! 거기 서!',
+            translation: 'Khoan đã! Đứng lại đó!',
+            style: {
+              canSmartMask: true,
+              bgRgb: [255, 255, 255],
+              textRgb: [17, 24, 39],
+              maskBox: [135, 145, 290, 533],
+              safeTextBox: [130, 145, 295, 533]
+            }
+          },
+          {
+            order: 2,
+            bubble_box: null,
+            text_box: [425, 170, 505, 540],
+            type: 'sfx',
+            emotion: 'tense',
+            speakerId: 'unknown',
+            listenerId: 'unknown',
+            original: '휘이잉…',
+            translation: 'VÙÙÙ…',
+            style: { canSmartMask: false }
+          },
+          {
+            order: 3,
+            bubble_box: [581, 419, 819, 919],
+            text_box: [630, 475, 770, 865],
+            type: 'thought',
+            emotion: 'tense',
+            speakerId: 'c02',
+            listenerId: 'c01',
+            original: '이 길로 가면 함정이야…',
+            translation: 'Đi lối đó là sập bẫy đấy…!',
+            style: {
+              canSmartMask: true,
+              bgRgb: [17, 24, 39],
+              textRgb: [248, 250, 252],
+              maskBox: [618, 460, 782, 880],
+              safeTextBox: [612, 460, 788, 880]
+            }
+          }
+        ]
+      };
+
+      const renderer = new OverlayRenderer({
+        fontUrl: '../assets/fonts',
+        onRetranslatePage: (key) => {
+          toolbar.updateState({ statusText: `Mock: yêu cầu dịch lại ${key}` });
+        }
+      });
+
+      let currentMode = 'callout';
+      let showSfx = true;
+
+      const toolbar = new FloatingToolbar({
+        onModeChange: (m) => {
+          currentMode = m;
+          renderer.setMode(m);
+          toolbar.updateState({ mode: m, statusText: `Đã chuyển sang chế độ: ${m} (0 AI request).` });
+        },
+        onToggleSfx: (val) => {
+          showSfx = val;
+          renderer.setShowSfx(val);
+          toolbar.updateState({ showSfx: val });
+        },
+        onTranslateCurrent: () => {
+          toolbar.updateState({ statusText: 'Demo đang dùng dữ liệu mock cố định (0 AI request).' });
+        }
+      });
+
+      toolbar.updateState({
+        mode: currentMode,
+        showSfx,
+        pageCount: 3,
+        activePageIndex: 0,
+        providerLabel: 'demo-mock',
+        metricsText: '0 req · cache',
+        statusText: 'Đang hiển thị Mode 1 (Callout). Bấm Đè chữ (2) để xem Smart Mask.',
+        scope: { seriesId: 'demo/kindaichi', chapterId: 'chapter-39' },
+        seriesMemory: {
+          characters: [
+            { id: 'c01', name: 'Kindaichi', aliases: ['Hajime'], locked: true },
+            { id: 'c02', name: 'Senge', aliases: [], locked: true }
+          ],
+          relationships: [
+            { speakerId: 'c01', listenerId: 'c02', self: 'tớ', other: 'cậu', relationship: 'bạn cũ cấp 3', locked: true },
+            { speakerId: 'c02', listenerId: 'c01', self: 'tớ', other: 'cậu', relationship: 'bạn cũ cấp 3', locked: false }
+          ],
+          terms: []
+        }
+      });
+
+      const applyMockResults = () => {
+        renderer.setMode(currentMode);
+        renderer.setPageResult('demo-p1', img1, mockPage1, { fromCache: true });
+        renderer.setPageResult('demo-p2', img2, mockPage2, { fromCache: true });
+        renderer.setPageResult('demo-p3', img3, mockPage3, { fromCache: false });
+      };
+
+      Promise.all([
+        new Promise((r) => (img1.complete ? r() : img1.addEventListener('load', r, { once: true }))),
+        new Promise((r) => (img2.complete ? r() : img2.addEventListener('load', r, { once: true }))),
+        new Promise((r) => (img3.complete ? r() : img3.addEventListener('load', r, { once: true })))
+      ]).then(applyMockResults);
+
+      // Top quick buttons
+      document.getElementById('demo-mode-orig').addEventListener('click', () => {
+        currentMode = 'original';
+        renderer.setMode('original');
+        toolbar.updateState({ mode: 'original', statusText: 'Chế độ Bản gốc (0 AI request).' });
+      });
+      document.getElementById('demo-mode-callout').addEventListener('click', () => {
+        currentMode = 'callout';
+        renderer.setMode('callout');
+        toolbar.updateState({ mode: 'callout', statusText: 'Mode 1: Callout + SVG Leader Lines (0 AI request).' });
+      });
+      document.getElementById('demo-mode-mask').addEventListener('click', () => {
+        currentMode = 'mask';
+        renderer.setMode('mask');
+        toolbar.updateState({ mode: 'mask', statusText: 'Mode 2: Smart Mask + SFX viền nổi (0 AI request).' });
+      });
+      document.getElementById('demo-toggle-sfx').addEventListener('click', () => {
+        showSfx = !showSfx;
+        renderer.setShowSfx(showSfx);
+        toolbar.updateState({ showSfx });
+      });
+
+      // Keyboard shortcuts matching content-main.js
+      window.addEventListener('keydown', (e) => {
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName)) return;
+        if (e.key === 'Alt' && !e.repeat) renderer.setPeekingOriginal(true);
+        else if (e.altKey && (e.key === 't' || e.key === 'T')) {
+          e.preventDefault();
+          const order = ['original', 'callout', 'mask'];
+          currentMode = order[(order.indexOf(currentMode) + 1) % order.length];
+          renderer.setPeekingOriginal(false);
+          renderer.setMode(currentMode);
+          toolbar.updateState({ mode: currentMode });
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        if (e.key === 'Alt') renderer.setPeekingOriginal(false);
+      });
+      window.addEventListener('blur', () => renderer.setPeekingOriginal(false));
+    })();
+  </script>
+</body>
+</html>

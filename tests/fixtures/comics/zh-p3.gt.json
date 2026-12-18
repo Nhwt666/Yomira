@@ -1,0 +1,60 @@
+{
+  "id": "zh-p3",
+  "lang": "zh",
+  "page": 3,
+  "direction": "ltr",
+  "style": "wuxia",
+  "width": 800,
+  "height": 1130,
+  "image": "zh-p3.jpg",
+  "items": [
+    {
+      "text": "魔教的人已经盯上青云山了。",
+      "type": "speech",
+      "text_box": [
+        124,
+        105,
+        154,
+        476
+      ],
+      "bubble_box": [
+        58,
+        75,
+        221,
+        506
+      ]
+    },
+    {
+      "text": "师兄放心，我定与你并肩作战！",
+      "type": "speech",
+      "text_box": [
+        333,
+        555,
+        393,
+        920
+      ],
+      "bubble_box": [
+        279,
+        525,
+        447,
+        950
+      ]
+    },
+    {
+      "text": "好，今夜我们便去见师父。",
+      "type": "speech",
+      "text_box": [
+        654,
+        124,
+        713,
+        483
+      ],
+      "bubble_box": [
+        602,
+        94,
+        765,
+        513
+      ]
+    }
+  ]
+}

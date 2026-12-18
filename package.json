@@ -1,0 +1,43 @@
+{
+  "name": "comiclens-ai",
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "Yomira (ComicLens AI) — Context-aware AI comic & manga translator extension (MV3) with local PP-OCRv5 WebGPU/WASM detection, 4-layer Timeline Memory, Smart Mask rendering, and free Cloudflare Workers AI support.",
+  "homepage": "https://github.com/Nhwt666/Yomira#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Nhwt666/Yomira.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Nhwt666/Yomira/issues"
+  },
+  "keywords": [
+    "manga-translator",
+    "comic-translator",
+    "chrome-extension",
+    "manifest-v3",
+    "ocr",
+    "ppocrv5",
+    "onnxruntime-web",
+    "webgpu",
+    "cloudflare-workers-ai",
+    "vision-llm",
+    "smart-mask",
+    "vietnamese"
+  ],
+  "author": "Nhwt666",
+  "bin": {
+    "comiclens": "./cli/comiclens.mjs"
+  },
+  "scripts": {
+    "test": "node --test tests/core.test.js tests/integration.test.js tests/router.test.js tests/phase4.test.js tests/ecosystem.test.js tests/ocr-cv.test.js tests/context-timeline.test.js tests/rendering.test.js tests/hybrid-integration.test.js",
+    "test:unit": "node --test tests/core.test.js tests/ecosystem.test.js",
+    "test:integration": "node --test tests/integration.test.js",
+    "test:worker": "node --test worker/test/*.test.js",
+    "test:all": "npm test && npm run test:worker",
+    "install:ext": "node cli/comiclens.mjs install",
+    "doctor": "node cli/comiclens.mjs doctor",
+    "pack:release": "node scripts/pack-release.mjs"
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "id": "ko-p3",
+  "lang": "ko",
+  "page": 3,
+  "direction": "ltr",
+  "style": "slice_of_life",
+  "width": 800,
+  "height": 1130,
+  "image": "ko-p3.jpg",
+  "items": [
+    {
+      "text": "지수야, 방과 후에 떡볶이 먹을래?",
+      "type": "speech",
+      "text_box": [
+        111,
+        105,
+        168,
+        483
+      ],
+      "bubble_box": [
+        58,
+        75,
+        221,
+        513
+      ]
+    },
+    {
+      "text": "좋아! 대신 네가 사는 거야!",
+      "type": "speech",
+      "text_box": [
+        329,
+        555,
+        388,
+        908
+      ],
+      "bubble_box": [
+        279,
+        525,
+        438,
+        938
+      ]
+    },
+    {
+      "text": "알았어, 약속할게!",
+      "type": "speech",
+      "text_box": [
+        677,
+        155,
+        708,
+        433
+      ],
+      "bubble_box": [
+        619,
+        106,
+        765,
+        481
+      ]
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "id": "ja-p2",
+  "lang": "ja",
+  "page": 2,
+  "direction": "rtl",
+  "style": "slice_of_life",
+  "width": 800,
+  "height": 1130,
+  "image": "ja-p2.jpg",
+  "items": [
+    {
+      "text": "健二、もう止めるな。",
+      "type": "speech",
+      "text_box": [
+        66,
+        772,
+        314,
+        816
+      ],
+      "bubble_box": [
+        53,
+        700,
+        327,
+        888
+      ]
+    },
+    {
+      "text": "俺たちは仲間だろ！",
+      "type": "speech",
+      "text_box": [
+        79,
+        209,
+        302,
+        253
+      ],
+      "bubble_box": [
+        62,
+        138,
+        319,
+        325
+      ]
+    },
+    {
+      "text": "ゴゴゴ",
+      "type": "sfx",
+      "text_box": [
+        559,
+        544,
+        662,
+        819
+      ],
+      "bubble_box": null
+    },
+    {
+      "text": "一人で決着をつける。",
+      "type": "speech",
+      "text_box": [
+        544,
+        188,
+        792,
+        231
+      ],
+      "bubble_box": [
+        522,
+        113,
+        814,
+        306
+      ]
+    }
+  ]
+}

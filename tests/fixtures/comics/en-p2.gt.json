@@ -1,0 +1,60 @@
+{
+  "id": "en-p2",
+  "lang": "en",
+  "page": 2,
+  "direction": "ltr",
+  "style": "mystery",
+  "width": 800,
+  "height": 1130,
+  "image": "en-p2.jpg",
+  "items": [
+    {
+      "text": "Elena, grab the lantern and run!",
+      "type": "speech",
+      "text_box": [
+        108,
+        105,
+        166,
+        470
+      ],
+      "bubble_box": [
+        58,
+        75,
+        217,
+        500
+      ]
+    },
+    {
+      "text": "No, Marcus! I'm not leaving you here!",
+      "type": "speech",
+      "text_box": [
+        335,
+        555,
+        390,
+        920
+      ],
+      "bubble_box": [
+        279,
+        525,
+        447,
+        950
+      ]
+    },
+    {
+      "text": "The stairs are collapsing! Move!",
+      "type": "speech",
+      "text_box": [
+        653,
+        124,
+        710,
+        483
+      ],
+      "bubble_box": [
+        602,
+        94,
+        761,
+        513
+      ]
+    }
+  ]
+}

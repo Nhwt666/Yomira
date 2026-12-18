@@ -1,0 +1,226 @@
+{
+  "startedAt": "2026-12-18T18:41:04.146Z",
+  "zipPath": "dist/comiclens-ai-v1.0.0.zip",
+  "msedgeInstalled": false,
+  "checks": {
+    "freshInstall": {
+      "ok": true,
+      "activeLane": "guest_free",
+      "consentedLanes": {
+        "guest_free": false,
+        "openrouter_oauth": false,
+        "byok": false,
+        "local_ai": false
+      },
+      "zeroKeys": true,
+      "zeroNetworkBeforeOptIn": true
+    },
+    "dbV1ToV2Upgrade": {
+      "ok": true,
+      "version": 2,
+      "hasNewV2Stores": true,
+      "glossaryPreserved": true,
+      "cachePreserved": true,
+      "storeNames": [
+        "chapterProgress",
+        "geometry_cache",
+        "jobs",
+        "meta",
+        "relation_events",
+        "repair_states",
+        "seriesMemory",
+        "translationCache"
+      ]
+    },
+    "liveGuestJa": {
+      "ok": true,
+      "translateCalls": 1,
+      "status": "Hoàn tất trang 1 (4 thoại · @cf/google/gemma-4-26b-a4b-it).Trang 1/1Free Guest · Cloudflare Workers AI (Auto) · 1 req · 1975 tok",
+      "textSample": "#2exhaustedMuộn lắm rồi...#4aggressiveĐịnh đi đâu đấy?#1shoutingNày, đợi đã!#3 SFXimpactRầmĐã dịch↻ Dịch lại",
+      "childCount": 2
+    },
+    "rapid20CycleMatrix": {
+      "ok": true,
+      "totalCycles": 20,
+      "extraTranslateRequests": 0,
+      "maxOverlayRoots": 1,
+      "horizontalOverflowCount": 0,
+      "overflowDetails": []
+    },
+    "reloadCacheHit": {
+      "ok": true,
+      "extraTranslateRequests": 0
+    },
+    "offlineModeSwitch": {
+      "ok": true
+    },
+    "mixedPageMode2Simultaneous": {
+      "ok": true,
+      "translateCallsTotal": 2,
+      "masks": 2,
+      "callouts": 1,
+      "childCount": 2,
+      "roles": [
+        "translation-layer",
+        "mask",
+        "mask-text",
+        "callout-svg",
+        "callout-box",
+        "callout-card",
+        "badge-bar"
+      ],
+      "textSample": "Khoan đã! Cậu đingay bây giờ luôn à?Bên ngoài cổng, trờibắt đầu đổ mưa.#3urgentTớ phải đi ngay đây!Đã dịch↻ Dịch lại",
+      "mixedDbDiag": {
+        "repairs": [],
+        "geoCounts": [
+          {
+            "img": "68eba56b",
+            "regions": [
+              {
+                "id": "reg_s0_637_435_760_613",
+                "box": [
+                  636.6291590136195,
+                  435.1324943603606,
+                  760.4899633804094,
+                  612.895523355447
+                ],
+                "score": 0.9858,
+                "isSfxLike": false
+              },
+              {
+                "id": "reg_s0_87_168_308_213",
+                "box": [
+                  86.97288997584067,
+                  168.39689884007961,
+                  308.16431865506735,
+                  212.86977448544422
+                ],
+                "score": 0.9853,
+                "isSfxLike": false
+              },
+              {
+                "id": "reg_s0_73_609_297_662",
+                "box": [
+                  72.63567010650421,
+                  609.02006654226,
+                  297.08993309598344,
+                  661.5684591262744
+                ],
+                "score": 0.9852,
+                "isSfxLike": false
+              },
+              {
+                "id": "reg_s0_620_148_914_194",
+                "box": [
+                  620.1628503874454,
+                  147.978020715056,
+                  913.6642752435334,
+                  194.3763657264692
+                ],
+                "score": 0.9822,
+                "isSfxLike": false
+              }
+            ]
+          },
+          {
+            "img": "acf8d894",
+            "regions": [
+              {
+                "id": "reg_s0_301_520_365_725",
+                "box": [
+                  301.15384782233855,
+                  519.7203092034192,
+                  365.0328398474717,
+                  725.2796907965808
+                ],
+                "score": 0.989,
+                "isSfxLike": false
+              },
+              {
+                "id": "reg_s0_644_253_682_537",
+                "box": [
+                  644.1242628603381,
+                  253.17716331325607,
+                  681.8749951098291,
+                  537.0478971316073
+                ],
+                "score": 0.9908,
+                "isSfxLike": false
+              },
+              {
+                "id": "reg_s0_147_156_220_386",
+                "box": [
+                  147.4939902591584,
+                  155.91349589230637,
+                  220.4351777359179,
+                  386.43503063211307
+                ],
+                "score": 0.9877,
+                "isSfxLike": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "multiTabCoexistence": {
+      "ok": true,
+      "extraTranslateRequests": 0,
+      "tab2TextLen": 54
+    },
+    "swRestartPersistence": {
+      "ok": true,
+      "consentedGuestAfterRestart": true
+    },
+    "zeroConsoleErrors": {
+      "ok": true,
+      "counts": {
+        "sw": 0,
+        "popup": 0,
+        "reader": 0,
+        "tab2": 0
+      }
+    }
+  },
+  "consoleErrors": {
+    "sw": [],
+    "popup": [],
+    "reader": [],
+    "tab2": []
+  },
+  "swGatewayRequests": [
+    {
+      "ts": 1797619267723,
+      "method": "GET",
+      "url": "https://comiclens-guest-gateway.nhutlmao251.workers.dev/v1/models"
+    },
+    {
+      "ts": 1797619267943,
+      "method": "POST",
+      "url": "https://comiclens-guest-gateway.nhutlmao251.workers.dev/v1/translate"
+    },
+    {
+      "ts": 1797619291584,
+      "method": "POST",
+      "url": "https://comiclens-guest-gateway.nhutlmao251.workers.dev/v1/translate"
+    }
+  ],
+  "screenshots": [
+    {
+      "path": "docs/images/mode1-callout.png",
+      "description": "Real Chrome 159 extracted ZIP Mode 1 (Callout) on ja.jpg at 1280px"
+    },
+    {
+      "path": "docs/images/narrow-480-callout.png",
+      "description": "Real Chrome 159 extracted ZIP Mode 1 Callout at 480px narrow viewport (stacked bottom list, 0 horizontal overflow)"
+    },
+    {
+      "path": "docs/images/mode2-smart-mask.png",
+      "description": "Real Chrome 159 extracted ZIP Mode 2 (Smart Mask) on mixed page showing simultaneous Smart Mask on flat white bubbles + individual Callout fallback on textured hair/artwork"
+    }
+  ],
+  "chromeVersion": "Chrome/159.0.8154.112",
+  "extId": "mlcijnfhfldokcdjnbcdkcflenmnobbd",
+  "allPassed": true,
+  "finishedAt": "2026-12-18T18:41:46.731Z"
+}
