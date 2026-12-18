@@ -1,4 +1,4 @@
-﻿# Yomira (Tokyo Ghoul Edition) — Windows One-Command Installer (Zero Node.js / Git Required)
+# Yomira (Tokyo Ghoul Edition) - Windows One-Command Installer (Zero Node.js / Git Required)
 # Remote usage: irm https://raw.githubusercontent.com/Nhwt666/Yomira/main/install.ps1 | iex
 # Local usage:  .\install.ps1 [-Dir <path>] [-NoOpen] [-Offline]
 param(
@@ -45,7 +45,7 @@ function Copy-CleanExtension([string]$SourceRoot, [string]$DestDir) {
   }
 }
 
-Write-Host "`n=== Yomira — Cai dat Extension bang 1 lenh (Khong can Node.js / Git) ===" -ForegroundColor Red
+Write-Host "`n=== Yomira - Cai dat Extension bang 1 lenh (Khong can Node.js / Git) ===" -ForegroundColor Red
 Write-Host "Thu muc dich: $TargetDir"
 
 $ScriptPath = $MyInvocation.MyCommand.Path
