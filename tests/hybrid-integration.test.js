@@ -27,6 +27,7 @@ import {
   createEmptySeriesMemory,
   createEmptyChapterState,
   createRelationEvent,
+  resolveBeforeBubbleTimelineState,
   applyUserGlossaryEdit,
   commitPageSnapshotToChapter
 } from '../src/core/context-memory.js';
@@ -2134,4 +2135,231 @@ test('BUG-15 & BUG-16: Identical retranslate keeps downstream events verified, c
   const p1c03 = relEvents.find((e) => e.pageIndex === 1 && e.speakerId === 'c03');
   assert.equal(p2c01?.status, 'invalidated', 'BUG-15b: Changed pair c01->c02 MUST invalidate downstream c01->c02');
   assert.equal(p1c03?.status, 'verified', 'BUG-15b: Unrelated pair c03->c04 MUST remain verified!');
+});
+
+test('BUG-21: Retranslating a page with shifted bubbleOrder (2 -> 9) replaces old event without leaking future relation or breaking Page 1', async () => {
+  let apiCalls = 0;
+
+  setupEnv({
+    fetchImpl: async () => {
+      apiCalls++;
+      if (apiCalls === 1) {
+        // Page 0 initial: confession/anh-em starts at bubble 2
+        return makeGeminiResponse({
+          bubbles: [
+            {
+              order: 1,
+              type: 'speech',
+              original: 'B1',
+              translation: 'Tôi nghĩ vậy.',
+              speakerId: 'c01',
+              listenerId: 'c02',
+              bubble_box: [80, 60, 180, 300],
+              text_box: [95, 75, 165, 285]
+            },
+            {
+              order: 2,
+              type: 'speech',
+              original: 'B2',
+              translation: 'Anh yêu em.',
+              speakerId: 'c01',
+              listenerId: 'c02',
+              bubble_box: [220, 60, 320, 300],
+              text_box: [235, 75, 305, 285]
+            }
+          ],
+          memory_update: {
+            scene_summary: 'Xác nhận tình cảm sớm ở câu 2.',
+            characters: [
+              { id: 'c01', name: 'An', aliases: [] },
+              { id: 'c02', name: 'Bình', aliases: [] }
+            ],
+            relationships: [
+              {
+                speakerId: 'c01',
+                listenerId: 'c02',
+                self: 'anh',
+                other: 'em',
+                relationship: 'người yêu',
+                evidence: { bubbleOrder: 2 }
+              }
+            ]
+          }
+        });
+      }
+      if (apiCalls === 2) {
+        // Page 1 unrelated pair c03 -> c04
+        return makeGeminiResponse({
+          bubbles: [
+            {
+              order: 1,
+              type: 'speech',
+              original: 'P1',
+              translation: 'Tôi hiểu bạn rồi.',
+              speakerId: 'c03',
+              listenerId: 'c04',
+              bubble_box: [80, 60, 200, 300],
+              text_box: [95, 75, 185, 285]
+            }
+          ],
+          memory_update: {
+            scene_summary: 'C03 và C04 nói chuyện.',
+            characters: [
+              { id: 'c03', name: 'Cường', aliases: [] },
+              { id: 'c04', name: 'Dũng', aliases: [] }
+            ],
+            relationships: [
+              {
+                speakerId: 'c03',
+                listenerId: 'c04',
+                self: 'tôi',
+                other: 'bạn',
+                relationship: 'bạn bè',
+                evidence: { bubbleOrder: 1 }
+              }
+            ]
+          }
+        });
+      }
+      // Page 0 retranslated: OCR fixed reading order -> confession/anh-em shifts to bubble 9!
+      const earlyBubbles = [];
+      for (let i = 1; i <= 8; i++) {
+        earlyBubbles.push({
+          order: i,
+          type: 'speech',
+          original: `E${i}`,
+          translation: 'Tôi vẫn chưa chắc.',
+          speakerId: 'c01',
+          listenerId: 'c02',
+          bubble_box: [40 + i * 55, 60, 85 + i * 55, 300],
+          text_box: [45 + i * 55, 75, 80 + i * 55, 285]
+        });
+      }
+      earlyBubbles.push({
+        order: 9,
+        type: 'speech',
+        original: 'E9',
+        translation: 'Anh thích em thật lòng đấy!',
+        speakerId: 'c01',
+        listenerId: 'c02',
+        bubble_box: [560, 60, 660, 300],
+        text_box: [575, 75, 645, 285]
+      });
+      return makeGeminiResponse({
+        bubbles: earlyBubbles,
+        memory_update: {
+          scene_summary: 'Xác nhận tình cảm muộn ở câu 9.',
+          characters: [
+            { id: 'c01', name: 'An', aliases: [] },
+            { id: 'c02', name: 'Bình', aliases: [] }
+          ],
+          relationships: [
+            {
+              speakerId: 'c01',
+              listenerId: 'c02',
+              self: 'anh',
+              other: 'em',
+              relationship: 'người yêu',
+              evidence: { bubbleOrder: 9 }
+            }
+          ]
+        }
+      });
+    }
+  });
+
+  const events = [];
+  const queue = new TranslationJobQueue({
+    getSettings: async () =>
+      defaultSettings({
+        routingMode: 'manual',
+        quality: 'fast',
+        pipelineFlags: {
+          enableLocalDetector: false,
+          enableMissingTextRecovery: false,
+          enableEnhancedMask: true,
+          enableTimelineMemory: true
+        }
+      }),
+    onJobEvent: (ev) => events.push(ev),
+    detectorClient: { detectSlice: async () => ({ ok: false, regions: [] }) }
+  });
+
+  const imgP0 = bytesToBase64(makeMockImageBytes(400, 600, 31));
+  const imgP1 = bytesToBase64(makeMockImageBytes(400, 600, 42));
+
+  const j0 = await queue.enqueue({
+    tabId: 1,
+    documentId: 'd1',
+    pageKey: 'p_0',
+    seriesId: 's/bug21',
+    chapterId: 'ch-1',
+    chapterNumber: 1,
+    pageIndex: 0,
+    direction: 'ltr',
+    imageBase64: imgP0
+  });
+  await waitFor(() => events.find((e) => e.jobId === j0.jobId && e.status === 'done'));
+
+  const j1 = await queue.enqueue({
+    tabId: 1,
+    documentId: 'd1',
+    pageKey: 'p_1',
+    seriesId: 's/bug21',
+    chapterId: 'ch-1',
+    chapterNumber: 1,
+    pageIndex: 1,
+    direction: 'ltr',
+    imageBase64: imgP1
+  });
+  await waitFor(() => events.find((e) => e.jobId === j1.jobId && e.status === 'done'));
+
+  const j0Re = await queue.enqueue({
+    tabId: 1,
+    documentId: 'd1',
+    pageKey: 'p_0',
+    seriesId: 's/bug21',
+    chapterId: 'ch-1',
+    chapterNumber: 1,
+    pageIndex: 0,
+    direction: 'ltr',
+    forceRetranslate: true,
+    imageBase64: imgP0
+  });
+  await waitFor(() => events.find((e) => e.jobId === j0Re.jobId && e.status === 'done'));
+
+  const allEvents = await listRelationEventsForSeries('s/bug21');
+  const p0VerifiedOrders = allEvents
+    .filter((e) => e.pageIndex === 0 && e.status === 'verified' && e.effective !== false)
+    .map((e) => e.bubbleOrder);
+  assert.deepEqual(p0VerifiedOrders, [9], 'BUG-21: Old bubbleOrder 2 MUST be replaced by bubbleOrder 9');
+
+  const p1C03 = allEvents.find((e) => e.pageIndex === 1 && e.speakerId === 'c03');
+  assert.equal(p1C03?.status, 'verified', 'BUG-21: Pure bubbleOrder shift on Page 0 MUST keep Page 1 c03->c04 verified');
+
+  const mem = await getSeriesMemory('s/bug21');
+  const beforeBubble5 = resolveBeforeBubbleTimelineState({
+    seriesMemory: mem,
+    events: allEvents,
+    chapterOrder: 1,
+    pageIndex: 0,
+    bubbleOrder: 5
+  });
+  assert.equal(
+    beforeBubble5.relationships.some((r) => r.speakerId === 'c01' && r.self === 'anh'),
+    false,
+    'BUG-21: anh/em shifted to bubble 9 MUST NOT leak before bubble 5'
+  );
+  const beforeBubble10 = resolveBeforeBubbleTimelineState({
+    seriesMemory: mem,
+    events: allEvents,
+    chapterOrder: 1,
+    pageIndex: 0,
+    bubbleOrder: 10
+  });
+  assert.equal(
+    beforeBubble10.relationships.some((r) => r.speakerId === 'c01' && r.self === 'anh'),
+    true,
+    'BUG-21: anh/em MUST be active after bubble 9'
+  );
 });

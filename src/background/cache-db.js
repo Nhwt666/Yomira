@@ -1,7 +1,9 @@
 import {
+  applyUserGlossaryEdit,
   compareTimelinePoints,
   createEmptySeriesMemory,
   createRelationEvent,
+  diffGlossaryEdits,
   diffPageRelationEvents,
   invalidateTimelineFrom,
   mergeSeriesMemory
@@ -747,6 +749,12 @@ export async function commitTranslationCompletion({
           }
         }
       }
+      // Preserve unlocked user-edited relationships across event rebuilds (BUG-20)
+      for (const r of baseMem.relationships || []) {
+        if (r && !r.locked && r.source === 'user' && r.speakerId && r.listenerId) {
+          rebuiltRelMap.set(`${r.speakerId}->${r.listenerId}`, { ...r });
+        }
+      }
       for (const ev of activeSorted) {
         if (!ev.speakerId || !ev.listenerId) continue;
         rebuiltRelMap.set(`${ev.speakerId}->${ev.listenerId}`, {
@@ -922,6 +930,125 @@ export async function invalidateSeriesTimelineFrom(
     invalidatedEventCount,
     invalidatedSnapshotCount,
     timelineVersion: nextTimelineVersion
+  };
+}
+
+/**
+ * Atomically applies user Glossary edits (patch or legacy full-array) AND invalidates affected
+ * downstream RelationEvents / ChapterProgress snapshots inside ONE IndexedDB transaction (BUG-19, BUG-22).
+ * Any mid-transaction error/abort rolls back all three stores together.
+ */
+export async function commitUserGlossaryEdit(
+  seriesId,
+  edits = {},
+  { fromPoint = { chapterOrder: 0, pageIndex: 0, bubbleOrder: 0 }, invalidateEvents = false } = {}
+) {
+  if (!seriesId) {
+    return { ok: false, error: 'Thiếu seriesId.' };
+  }
+  const db = await openDB();
+  const tx = db.transaction(['seriesMemory', 'relation_events', 'chapterProgress'], 'readwrite');
+  const seriesStore = tx.objectStore('seriesMemory');
+  const relStore = tx.objectStore('relation_events');
+  const chStore = tx.objectStore('chapterProgress');
+
+  const existing = (await reqToPromise(seriesStore.get(seriesId))) || createEmptySeriesMemory(seriesId);
+  const diff = diffGlossaryEdits(existing, edits);
+
+  if (!diff.hasChanges && !invalidateEvents) {
+    await txDone(tx);
+    return {
+      ok: true,
+      changed: false,
+      seriesMemory: existing,
+      diff,
+      invalidation: {
+        invalidatedEventCount: 0,
+        invalidatedSnapshotCount: 0,
+        timelineVersion: existing.timelineVersion || 1
+      }
+    };
+  }
+
+  const updated = diff.hasChanges ? applyUserGlossaryEdit(existing, edits) : existing;
+  if (diff.hasChanges) {
+    seriesStore.put(updated);
+  }
+
+  const affectedPairKeys = [...new Set([...diff.changedRelationships, ...diff.removedRelationships])];
+  const shouldInvalidateEvents = affectedPairKeys.length > 0 || Boolean(invalidateEvents);
+  const onlyPairKeys = affectedPairKeys.length > 0 && !invalidateEvents ? affectedPairKeys : null;
+
+  let invalidatedEventCount = 0;
+  let invalidatedSnapshotCount = 0;
+
+  if (shouldInvalidateEvents) {
+    const existingEvents = (await reqToPromise(relStore.index('seriesId').getAll(seriesId))) || [];
+    const activeEvents = existingEvents.filter((ev) => {
+      if (!ev || ev.status !== 'verified' || ev.effective === false) return false;
+      if (Array.isArray(onlyPairKeys) && onlyPairKeys.length > 0) {
+        return onlyPairKeys.includes(`${ev.speakerId}->${ev.listenerId}`);
+      }
+      return true;
+    });
+    const inv = invalidateTimelineFrom({
+      events: activeEvents,
+      snapshots: [],
+      fromPoint,
+      inclusive: true
+    });
+    for (const ev of inv.invalidatedEvents) {
+      relStore.put(ev);
+      invalidatedEventCount++;
+    }
+  }
+
+  const chapters = (await reqToPromise(chStore.index('seriesId').getAll(seriesId))) || [];
+  for (const ch of chapters) {
+    if (!ch || !ch.snapshotsByPage) continue;
+    const chOrder = Number.isFinite(Number(ch.chapterNumber)) ? Number(ch.chapterNumber) : 0;
+    const snapList = Object.entries(ch.snapshotsByPage).map(([pgKey, snap]) => ({
+      ...snap,
+      _pgKey: pgKey,
+      chapterOrder: chOrder,
+      pageIndex: Number(pgKey) || 0,
+      bubbleOrder: 0
+    }));
+    const invSnap = invalidateTimelineFrom({
+      events: [],
+      snapshots: snapList,
+      fromPoint,
+      inclusive: true
+    });
+    let changed = false;
+    for (const s of invSnap.snapshots) {
+      if (s.invalidated && !ch.snapshotsByPage[s._pgKey]?.invalidated) {
+        ch.snapshotsByPage[s._pgKey] = {
+          ...ch.snapshotsByPage[s._pgKey],
+          needsReview: true,
+          invalidated: true
+        };
+        invalidatedSnapshotCount++;
+        changed = true;
+      }
+    }
+    if (changed) {
+      ch.updatedAt = Date.now();
+      chStore.put(ch);
+    }
+  }
+
+  await txDone(tx);
+  return {
+    ok: true,
+    changed: true,
+    seriesMemory: updated,
+    diff,
+    invalidation: {
+      invalidatedEventCount,
+      invalidatedSnapshotCount,
+      timelineVersion: updated.timelineVersion || 1
+    }
   };
 }
 

@@ -2668,9 +2668,11 @@ export class TranslationJobQueue {
           postContextHash: postHash,
           postSnapshot: postSnap
         });
-        // BUG-11 & BUG-15 & BUG-05: explicit forceRetranslate ONLY replaces/invalidates when verified relations or post-context actually changed
+        // BUG-11, BUG-15, BUG-21 & BUG-05:
+        // - Replace current page events when either end-of-page relations OR intra-page bubbleOrder shifted (BUG-21).
+        // - Only invalidate downstream pages when end-of-page relations or postContext actually changed (BUG-15).
         if (flags.enableTimelineMemory && job.forceRetranslate) {
-          if (relDiff.relationsChanged) {
+          if (relDiff.pageEventsChanged) {
             replacePageAt = { chapterOrder, pageIndex: job.pageIndex };
           }
           if (relDiff.relationsChanged || postContextChanged) {

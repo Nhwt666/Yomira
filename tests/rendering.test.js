@@ -1068,5 +1068,81 @@ test('FloatingToolbar clamps height for short viewports and collapses Options wh
   assert.equal(tb.drawer.classList.contains('open'), true);
   assert.equal(tb.optionsPanel.classList.contains('open'), false, 'Opening Glossary must collapse Options so toolbar never clips top edge');
 
+  // BUG-23: toggling Options open or closed always hides Glossary drawer cleanly
+  tb.btnOptions.click();
+  assert.equal(tb.optionsPanel.classList.contains('open'), true);
+  assert.equal(tb.drawer.classList.contains('open'), false);
+  tb.btnOptions.click();
+  assert.equal(tb.optionsPanel.classList.contains('open'), false);
+  assert.equal(tb.drawer.classList.contains('open'), false);
+
+  tb.destroy();
+});
+
+test('BUG-19 UI: FloatingToolbar Glossary drawer emits minimal patch payload (updated/removed only)', () => {
+  const dom = createMockDOM({ innerWidth: 1280, innerHeight: 800 });
+  const savedPayloads = [];
+  const sandbox = {
+    window: dom.window,
+    document: dom.document,
+    Node: { ELEMENT_NODE: 1 },
+    CSS: { escape: (s) => s },
+    structuredClone
+  };
+  sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'src/content/floating-toolbar.js'), 'utf8'), ctx, {
+    filename: 'src/content/floating-toolbar.js'
+  });
+
+  const tb = new ctx.window.__COMICLENS_NS__.FloatingToolbar({
+    onRequestGlossaryRefresh: () => {},
+    onSaveGlossary: (p) => savedPayloads.push(p)
+  });
+  tb.updateState({
+    scope: { seriesId: 's/patch', chapterId: 'ch-1' },
+    seriesMemory: {
+      glossaryVersion: 4,
+      characters: [
+        { id: 'A', name: 'An', aliases: [], locked: false },
+        { id: 'B', name: 'Bình', aliases: [], locked: false }
+      ],
+      relationships: [
+        { speakerId: 'A', listenerId: 'B', self: 'tớ', other: 'cậu', relationship: 'bạn', locked: false }
+      ],
+      terms: []
+    }
+  });
+
+  tb.btnGlossary.click();
+  // Collect all buttons & checkboxes inside drawer
+  const walk = (node, fn) => {
+    if (!node) return;
+    fn(node);
+    for (const ch of node.children || []) walk(ch, fn);
+  };
+  const lockBoxes = [];
+  let saveBtn = null;
+  walk(tb.drawer, (el) => {
+    if (el.tagName === 'INPUT' && el.type === 'checkbox') lockBoxes.push(el);
+    if (el.tagName === 'BUTTON' && (el.textContent || '').includes('Lưu Glossary')) saveBtn = el;
+  });
+  assert.ok(lockBoxes.length >= 2 && saveBtn);
+
+  // Lock ONLY character A, do NOT touch B or A->B
+  lockBoxes[0].checked = true;
+  lockBoxes[0].dispatchEvent({ type: 'change' });
+  saveBtn.click();
+
+  assert.equal(savedPayloads.length, 1);
+  const p = savedPayloads[0];
+  assert.equal(p.baseGlossaryVersion, 4);
+  assert.deepEqual(JSON.parse(JSON.stringify(p.updatedCharacters)), [{ id: 'A', name: 'An', locked: true }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(p.removedCharacterIds)), []);
+  assert.deepEqual(JSON.parse(JSON.stringify(p.updatedRelationships)), []);
+  assert.deepEqual(JSON.parse(JSON.stringify(p.removedRelationshipKeys)), []);
+  assert.equal(p.characters, undefined, 'Patch save MUST NOT send full stale characters array');
+  assert.equal(p.relationships, undefined, 'Patch save MUST NOT send full stale relationships array');
+
   tb.destroy();
 });

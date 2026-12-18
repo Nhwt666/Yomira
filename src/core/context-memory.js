@@ -418,12 +418,19 @@ export function resolveTimelineStateAt({
     }
   }
 
-  // Separate user locks vs legacy unverified unlocked relationships on seriesMemory
+  // Separate user locks vs user-edited unlocked vs dated AI vs legacy unverified relationships on seriesMemory (BUG-20)
   for (const r of base.relationships || []) {
     if (!r?.speakerId || !r?.listenerId) continue;
     const key = `${r.speakerId}->${r.listenerId}`;
     if (r.locked) {
       lockedRelationships.push({ ...r });
+    } else if (r.source === 'user') {
+      const effPt =
+        normalizeTimelinePoint(r.effectiveFrom, 0) ||
+        (r.chapterOrder !== undefined && r.chapterOrder !== null ? normalizeTimelinePoint(r, 0) : null);
+      if (!effPt || compareTimelinePoints(effPt, target) <= 0) {
+        relMap.set(key, { ...r });
+      }
     } else if (r.chapterOrder === undefined || r.chapterOrder === null) {
       legacyUnverifiedRelationships.push({ ...r, unverifiedLegacy: true });
     } else if (compareTimelinePoints(r, target) <= 0) {
@@ -746,13 +753,27 @@ export function mergeSeriesMemory(existingSeries, memoryUpdate, timelinePoint = 
   return base;
 }
 
+function isPatchGlossaryEdit(edits) {
+  if (!edits || typeof edits !== 'object') return false;
+  return (
+    Array.isArray(edits.updatedCharacters) ||
+    Array.isArray(edits.removedCharacterIds) ||
+    Array.isArray(edits.updatedRelationships) ||
+    Array.isArray(edits.removedRelationshipKeys) ||
+    Array.isArray(edits.updatedTerms) ||
+    Array.isArray(edits.removedTermSources)
+  );
+}
+
 /**
- * Diffs explicit user Glossary edits against persisted SeriesMemory so no-op saves do nothing
- * and single-character/single-term edits never invalidate unrelated relationship timelines (BUG-14, BUG-17).
+ * Diffs explicit user Glossary edits against persisted SeriesMemory so no-op saves do nothing,
+ * multi-tab patch edits never drop unseen AI/other-tab records, and single-character edits
+ * never invalidate unrelated relationship timelines (BUG-14, BUG-17, BUG-19).
  */
 export function diffGlossaryEdits(existingSeries, edits = {}) {
   const base = existingSeries || createEmptySeriesMemory('');
   const e = edits && typeof edits === 'object' ? edits : {};
+  const patchMode = isPatchGlossaryEdit(e);
   const changedCharacters = [];
   const changedRelationships = [];
   const removedRelationships = [];
@@ -769,20 +790,47 @@ export function diffGlossaryEdits(existingSeries, edits = {}) {
       )
     ].sort();
 
-  if (Array.isArray(e.characters)) {
-    const oldMap = new Map(
-      (base.characters || []).filter((c) => c && c.id).map((c) => [String(c.id).trim(), c])
-    );
+  const oldCharMap = new Map(
+    (base.characters || []).filter((c) => c && c.id).map((c) => [String(c.id).trim(), c])
+  );
+  if (patchMode) {
+    for (const rawId of Array.isArray(e.removedCharacterIds) ? e.removedCharacterIds : []) {
+      const id = String(rawId || '').trim();
+      if (id && oldCharMap.has(id)) changedCharacters.push(id);
+    }
+    for (const inc of Array.isArray(e.updatedCharacters) ? e.updatedCharacters : []) {
+      if (!inc || !inc.id || !String(inc.name || '').trim()) continue;
+      const id = String(inc.id).trim();
+      const old = oldCharMap.get(id);
+      if (!old) {
+        changedCharacters.push(id);
+        continue;
+      }
+      const sameName = String(old.name || '').trim() === String(inc.name || '').trim();
+      const sameLock = Boolean(old.locked) === Boolean(inc.locked);
+      const sameAliases =
+        !Array.isArray(inc.aliases) ||
+        JSON.stringify(normAliasValues(old.aliases)) === JSON.stringify(normAliasValues(inc.aliases));
+      if (!sameName || !sameLock || !sameAliases) {
+        if (!changedCharacters.includes(id)) changedCharacters.push(id);
+      }
+    }
+  } else if (Array.isArray(e.characters)) {
+    const baseCharIdSet = Array.isArray(e.baseCharacterIds)
+      ? new Set(e.baseCharacterIds.map((id) => String(id || '').trim()).filter(Boolean))
+      : null;
     const incMap = new Map();
     for (const c of e.characters) {
       if (!c || !c.id || !c.name?.trim()) continue;
       incMap.set(String(c.id).trim(), c);
     }
-    for (const id of oldMap.keys()) {
-      if (!incMap.has(id)) changedCharacters.push(id);
+    for (const id of oldCharMap.keys()) {
+      if (!incMap.has(id) && (!baseCharIdSet || baseCharIdSet.has(id))) {
+        changedCharacters.push(id);
+      }
     }
     for (const [id, inc] of incMap.entries()) {
-      const old = oldMap.get(id);
+      const old = oldCharMap.get(id);
       if (!old) {
         changedCharacters.push(id);
         continue;
@@ -798,18 +846,50 @@ export function diffGlossaryEdits(existingSeries, edits = {}) {
     }
   }
 
-  if (Array.isArray(e.relationships)) {
-    const oldRelMap = new Map();
-    for (const r of base.relationships || []) {
-      if (!r?.speakerId || !r?.listenerId) continue;
+  const oldRelMap = new Map();
+  for (const r of base.relationships || []) {
+    if (!r?.speakerId || !r?.listenerId) continue;
+    const pk = `${String(r.speakerId).trim()}->${String(r.listenerId).trim()}`;
+    oldRelMap.set(pk, {
+      self: String(r.self || '').trim(),
+      other: String(r.other || '').trim(),
+      relationship: String(r.relationship || '').trim(),
+      locked: Boolean(r.locked)
+    });
+  }
+  if (patchMode) {
+    const readdedPairs = new Set();
+    for (const r of Array.isArray(e.updatedRelationships) ? e.updatedRelationships : []) {
+      if (!r || !r.speakerId || !r.listenerId || r.speakerId === 'unknown' || r.listenerId === 'unknown') continue;
       const pk = `${String(r.speakerId).trim()}->${String(r.listenerId).trim()}`;
-      oldRelMap.set(pk, {
+      readdedPairs.add(pk);
+      const old = oldRelMap.get(pk);
+      const inc = {
         self: String(r.self || '').trim(),
         other: String(r.other || '').trim(),
         relationship: String(r.relationship || '').trim(),
         locked: Boolean(r.locked)
-      });
+      };
+      if (
+        !old ||
+        old.self !== inc.self ||
+        old.other !== inc.other ||
+        old.relationship !== inc.relationship ||
+        old.locked !== inc.locked
+      ) {
+        changedRelationships.push(pk);
+      }
     }
+    for (const rawPk of Array.isArray(e.removedRelationshipKeys) ? e.removedRelationshipKeys : []) {
+      const pk = String(rawPk || '').trim();
+      if (pk && oldRelMap.has(pk) && !readdedPairs.has(pk)) {
+        removedRelationships.push(pk);
+      }
+    }
+  } else if (Array.isArray(e.relationships)) {
+    const baseRelKeySet = Array.isArray(e.baseRelationshipKeys)
+      ? new Set(e.baseRelationshipKeys.map((k) => String(k || '').trim()).filter(Boolean))
+      : null;
     const incRelMap = new Map();
     for (const r of e.relationships) {
       if (!r || !r.speakerId || !r.listenerId || r.speakerId === 'unknown' || r.listenerId === 'unknown') continue;
@@ -834,21 +914,38 @@ export function diffGlossaryEdits(existingSeries, edits = {}) {
       }
     }
     for (const pk of oldRelMap.keys()) {
-      if (!incRelMap.has(pk)) removedRelationships.push(pk);
+      if (!incRelMap.has(pk) && (!baseRelKeySet || baseRelKeySet.has(pk))) {
+        removedRelationships.push(pk);
+      }
     }
   }
 
-  if (Array.isArray(e.terms)) {
-    const canonTerms = (list) => {
-      const m = new Map();
-      for (const t of Array.isArray(list) ? list : []) {
-        if (!t || !t.source?.trim() || !t.target?.trim()) continue;
-        const src = String(t.source).trim();
-        m.set(src, { source: src, target: String(t.target).trim(), locked: Boolean(t.locked) });
+  const canonTerms = (list) => {
+    const m = new Map();
+    for (const t of Array.isArray(list) ? list : []) {
+      if (!t || !t.source?.trim() || !t.target?.trim()) continue;
+      const src = String(t.source).trim();
+      m.set(src, { source: src, target: String(t.target).trim(), locked: Boolean(t.locked) });
+    }
+    return m;
+  };
+  const oldT = canonTerms(base.terms);
+  if (patchMode) {
+    const readdedSrc = new Set();
+    for (const t of Array.isArray(e.updatedTerms) ? e.updatedTerms : []) {
+      if (!t || !t.source?.trim() || !t.target?.trim()) continue;
+      const src = String(t.source).trim();
+      readdedSrc.add(src);
+      const old = oldT.get(src);
+      if (!old || old.target !== String(t.target).trim() || old.locked !== Boolean(t.locked)) {
+        changedTerms.push(src);
       }
-      return m;
-    };
-    const oldT = canonTerms(base.terms);
+    }
+    for (const rawSrc of Array.isArray(e.removedTermSources) ? e.removedTermSources : []) {
+      const src = String(rawSrc || '').trim();
+      if (src && oldT.has(src) && !readdedSrc.has(src)) changedTerms.push(src);
+    }
+  } else if (Array.isArray(e.terms)) {
     const incT = canonTerms(e.terms);
     for (const [src, inc] of incT.entries()) {
       const old = oldT.get(src);
@@ -878,46 +975,66 @@ export function diffGlossaryEdits(existingSeries, edits = {}) {
 }
 
 /**
- * Diffs prior vs new verified RelationEvents for a single page so identical retranslations
- * never invalidate unrelated downstream page/chapter relationships (BUG-15).
+ * Diffs prior vs new verified RelationEvents for a single page so:
+ * - Identical retranslations never invalidate unrelated downstream page/chapter relationships (BUG-15).
+ * - Intra-page `bubbleOrder` shifts (e.g. bubble 2 -> bubble 9) are detected separately via `positionsChanged` (BUG-21).
  */
 export function diffPageRelationEvents(priorEvents = [], nextEvents = []) {
-  const toPairMap = (events) => {
+  const buildMaps = (events) => {
     const sorted = (Array.isArray(events) ? events : [])
       .filter((ev) => ev && ev.status !== 'invalidated' && ev.effective !== false && ev.speakerId && ev.listenerId)
       .slice()
       .sort((a, b) => Number(a.bubbleOrder || 0) - Number(b.bubbleOrder || 0));
-    const map = new Map();
+    const endMap = new Map();
+    const seqMap = new Map();
     for (const ev of sorted) {
       const pk = `${String(ev.speakerId).trim()}->${String(ev.listenerId).trim()}`;
-      map.set(pk, {
+      const normRel = {
         self: normName(ev.self),
         other: normName(ev.other),
         relationship: normName(ev.relationship)
-      });
+      };
+      endMap.set(pk, normRel);
+      if (!seqMap.has(pk)) seqMap.set(pk, []);
+      seqMap.get(pk).push([
+        Number.isFinite(Number(ev.bubbleOrder)) ? Number(ev.bubbleOrder) : 1,
+        normRel.self,
+        normRel.other,
+        normRel.relationship
+      ]);
     }
-    return map;
+    return { endMap, seqMap };
   };
-  const priorMap = toPairMap(priorEvents);
-  const nextMap = toPairMap(nextEvents);
-  const allPairs = new Set([...priorMap.keys(), ...nextMap.keys()]);
+  const prior = buildMaps(priorEvents);
+  const next = buildMaps(nextEvents);
+  const allPairs = new Set([...prior.endMap.keys(), ...next.endMap.keys()]);
   const changedPairKeys = [];
+  const positionChangedPairKeys = [];
   for (const pk of allPairs) {
-    const p = priorMap.get(pk);
-    const n = nextMap.get(pk);
+    const p = prior.endMap.get(pk);
+    const n = next.endMap.get(pk);
     if (!p || !n || p.self !== n.self || p.other !== n.other || p.relationship !== n.relationship) {
       changedPairKeys.push(pk);
+    }
+    const pSeq = JSON.stringify(prior.seqMap.get(pk) || []);
+    const nSeq = JSON.stringify(next.seqMap.get(pk) || []);
+    if (pSeq !== nSeq) {
+      positionChangedPairKeys.push(pk);
     }
   }
   return {
     relationsChanged: changedPairKeys.length > 0,
-    changedPairKeys
+    changedPairKeys,
+    positionsChanged: positionChangedPairKeys.length > 0,
+    positionChangedPairKeys,
+    pageEventsChanged: changedPairKeys.length > 0 || positionChangedPairKeys.length > 0
   };
 }
 
 /**
- * Applies explicit user edits from the Glossary UI while preserving character timeline metadata
- * (`firstSeen`, `nameHistory`, dated `aliases`, `roleHistory`, `facts`) and skipping no-op saves (BUG-14, BUG-17).
+ * Applies explicit user edits (patch mode for multi-tab safety OR legacy full-array mode) while preserving
+ * character timeline metadata (`firstSeen`, `nameHistory`, dated `aliases`, `roleHistory`, `facts`),
+ * tagging user-edited relationships with `source: 'user'` (BUG-20), and skipping no-op saves (BUG-14, BUG-17, BUG-19).
  */
 export function applyUserGlossaryEdit(seriesMemory, edits) {
   const diff = diffGlossaryEdits(seriesMemory, edits);
@@ -925,117 +1042,230 @@ export function applyUserGlossaryEdit(seriesMemory, edits) {
     return seriesMemory;
   }
 
-  const next = structuredClone(seriesMemory);
-  const existingCharsById = new Map((next.characters || []).map((c) => [c.id, c]));
-  if (Array.isArray(edits.characters)) {
-    next.characters = edits.characters
-      .filter((c) => c && c.id && c.name?.trim())
-      .map((c) => {
-        const id = String(c.id).trim();
-        const prev = existingCharsById.get(id);
-        const newName = String(c.name).trim();
-        const newLocked = Boolean(c.locked);
+  const next = structuredClone(seriesMemory || createEmptySeriesMemory(''));
+  const patchMode = isPatchGlossaryEdit(edits);
 
-        const prevAliasByNorm = new Map();
-        for (const pa of Array.isArray(prev?.aliases) ? prev.aliases : []) {
-          const val = typeof pa === 'string' ? pa.trim() : typeof pa?.value === 'string' ? pa.value.trim() : '';
-          const k = normName(val);
-          if (k && !prevAliasByNorm.has(k)) {
-            prevAliasByNorm.set(k, typeof pa === 'object' ? structuredClone(pa) : val);
-          }
-        }
+  const mergeCharacterRecord = (c, prev) => {
+    const id = String(c.id).trim();
+    const newName = String(c.name).trim();
+    const newLocked = Boolean(c.locked);
 
-        let aliases;
-        if (!Array.isArray(c.aliases)) {
-          aliases = structuredClone(prev?.aliases || []);
+    const prevAliasByNorm = new Map();
+    for (const pa of Array.isArray(prev?.aliases) ? prev.aliases : []) {
+      const val = typeof pa === 'string' ? pa.trim() : typeof pa?.value === 'string' ? pa.value.trim() : '';
+      const k = normName(val);
+      if (k && !prevAliasByNorm.has(k)) {
+        prevAliasByNorm.set(k, typeof pa === 'object' ? structuredClone(pa) : val);
+      }
+    }
+
+    let aliases;
+    if (!Array.isArray(c.aliases)) {
+      aliases = structuredClone(prev?.aliases || []);
+    } else {
+      const seen = new Set();
+      aliases = [];
+      for (const raw of c.aliases) {
+        const val =
+          typeof raw === 'string' ? raw.trim() : typeof raw?.value === 'string' ? raw.value.trim() : '';
+        const k = normName(val);
+        if (!k || seen.has(k)) continue;
+        seen.add(k);
+        if (raw && typeof raw === 'object' && raw.revealedAt) {
+          aliases.push({ ...structuredClone(raw), value: val });
+        } else if (prevAliasByNorm.has(k)) {
+          aliases.push(prevAliasByNorm.get(k));
         } else {
-          const seen = new Set();
-          aliases = [];
-          for (const raw of c.aliases) {
-            const val =
-              typeof raw === 'string' ? raw.trim() : typeof raw?.value === 'string' ? raw.value.trim() : '';
-            const k = normName(val);
-            if (!k || seen.has(k)) continue;
-            seen.add(k);
-            if (raw && typeof raw === 'object' && raw.revealedAt) {
-              aliases.push({ ...structuredClone(raw), value: val });
-            } else if (prevAliasByNorm.has(k)) {
-              aliases.push(prevAliasByNorm.get(k));
-            } else {
-              aliases.push(val);
-            }
-          }
+          aliases.push(val);
         }
+      }
+    }
 
-        let nameHistory;
-        if (prev?.nameHistory) {
-          if (newName === String(prev.name || '').trim()) {
-            nameHistory = structuredClone(prev.nameHistory);
-          } else {
-            const nameNorm = normName(newName);
-            nameHistory = [
-              { value: newName, revealedAt: null, ...(newLocked ? { locked: true } : {}) },
-              ...structuredClone(prev.nameHistory).filter((entry) => {
-                const ev = typeof entry === 'string' ? entry : entry?.value;
-                return normName(ev) !== nameNorm;
-              })
-            ];
+    let nameHistory;
+    if (prev?.nameHistory) {
+      if (newName === String(prev.name || '').trim()) {
+        nameHistory = structuredClone(prev.nameHistory);
+      } else {
+        const nameNorm = normName(newName);
+        nameHistory = [
+          { value: newName, revealedAt: null, ...(newLocked ? { locked: true } : {}) },
+          ...structuredClone(prev.nameHistory).filter((entry) => {
+            const ev = typeof entry === 'string' ? entry : entry?.value;
+            return normName(ev) !== nameNorm;
+          })
+        ];
+      }
+    } else if (prev && prev.name && newName !== String(prev.name).trim()) {
+      nameHistory = [{ value: newName, revealedAt: null, ...(newLocked ? { locked: true } : {}) }];
+    }
+
+    return {
+      ...(prev?.firstSeen ? { firstSeen: prev.firstSeen } : {}),
+      ...(nameHistory ? { nameHistory } : {}),
+      ...(prev?.role ? { role: prev.role } : {}),
+      ...(prev?.roleRevealedAt ? { roleRevealedAt: prev.roleRevealedAt } : {}),
+      ...(prev?.roleHistory ? { roleHistory: prev.roleHistory } : {}),
+      ...(prev?.facts ? { facts: prev.facts } : {}),
+      id,
+      name: newName,
+      aliases,
+      locked: newLocked
+    };
+  };
+
+  const mergeRelationshipRecord = (r, prev) => {
+    const speakerId = String(r.speakerId).trim();
+    const listenerId = String(r.listenerId).trim();
+    const self = String(r.self || '').trim();
+    const other = String(r.other || '').trim();
+    const relationship = String(r.relationship || '').trim();
+    const locked = Boolean(r.locked);
+    if (
+      prev &&
+      String(prev.self || '').trim() === self &&
+      String(prev.other || '').trim() === other &&
+      String(prev.relationship || '').trim() === relationship &&
+      Boolean(prev.locked) === locked
+    ) {
+      return structuredClone(prev);
+    }
+    const effFrom =
+      normalizeTimelinePoint(r.effectiveFrom, 0) ||
+      normalizeTimelinePoint(prev?.effectiveFrom, 0);
+    return {
+      speakerId,
+      listenerId,
+      self,
+      other,
+      relationship,
+      locked,
+      source: 'user',
+      ...(effFrom ? { effectiveFrom: effFrom } : {}),
+      ...(prev && Number.isFinite(Number(prev.chapterOrder))
+        ? {
+            chapterOrder: Number(prev.chapterOrder),
+            pageIndex: Number.isFinite(Number(prev.pageIndex)) ? Number(prev.pageIndex) : 0,
+            bubbleOrder: Number.isFinite(Number(prev.bubbleOrder)) ? Number(prev.bubbleOrder) : 0
           }
-        } else if (prev && prev.name && newName !== String(prev.name).trim()) {
-          nameHistory = [{ value: newName, revealedAt: null, ...(newLocked ? { locked: true } : {}) }];
-        }
+        : {})
+    };
+  };
 
-        return {
-          ...(prev?.firstSeen ? { firstSeen: prev.firstSeen } : {}),
-          ...(nameHistory ? { nameHistory } : {}),
-          ...(prev?.role ? { role: prev.role } : {}),
-          ...(prev?.roleRevealedAt ? { roleRevealedAt: prev.roleRevealedAt } : {}),
-          ...(prev?.roleHistory ? { roleHistory: prev.roleHistory } : {}),
-          ...(prev?.facts ? { facts: prev.facts } : {}),
-          id,
-          name: newName,
-          aliases,
-          locked: newLocked
-        };
-      });
-  }
-  if (Array.isArray(edits.relationships)) {
-    const existingRelByPair = new Map(
-      (next.relationships || [])
-        .filter((r) => r?.speakerId && r?.listenerId)
-        .map((r) => [`${String(r.speakerId).trim()}->${String(r.listenerId).trim()}`, r])
+  const existingCharsById = new Map((next.characters || []).map((c) => [String(c.id).trim(), c]));
+  const existingRelByPair = new Map(
+    (next.relationships || [])
+      .filter((r) => r?.speakerId && r?.listenerId)
+      .map((r) => [`${String(r.speakerId).trim()}->${String(r.listenerId).trim()}`, r])
+  );
+
+  if (patchMode) {
+    // Patch mode: preserve every unseen character/relationship/term added concurrently in another tab or by AI (BUG-19)
+    const removedCharIds = new Set(
+      (Array.isArray(edits.removedCharacterIds) ? edits.removedCharacterIds : [])
+        .map((id) => String(id || '').trim())
+        .filter(Boolean)
     );
-    next.relationships = edits.relationships
-      .filter((r) => r && r.speakerId && r.listenerId && r.speakerId !== 'unknown' && r.listenerId !== 'unknown')
-      .map((r) => {
-        const speakerId = String(r.speakerId).trim();
-        const listenerId = String(r.listenerId).trim();
-        const self = String(r.self || '').trim();
-        const other = String(r.other || '').trim();
-        const relationship = String(r.relationship || '').trim();
-        const locked = Boolean(r.locked);
-        const prev = existingRelByPair.get(`${speakerId}->${listenerId}`);
-        if (
-          prev &&
-          String(prev.self || '').trim() === self &&
-          String(prev.other || '').trim() === other &&
-          String(prev.relationship || '').trim() === relationship &&
-          Boolean(prev.locked) === locked
-        ) {
-          return structuredClone(prev);
+    const updatedChars = (Array.isArray(edits.updatedCharacters) ? edits.updatedCharacters : []).filter(
+      (c) => c && c.id && String(c.name || '').trim()
+    );
+    const updatedCharIds = new Set(updatedChars.map((c) => String(c.id).trim()));
+    const keptChars = (next.characters || []).filter(
+      (c) => c?.id && !removedCharIds.has(String(c.id).trim()) && !updatedCharIds.has(String(c.id).trim())
+    );
+    for (const c of updatedChars) {
+      keptChars.push(mergeCharacterRecord(c, existingCharsById.get(String(c.id).trim())));
+    }
+    if (updatedChars.length > 0 || removedCharIds.size > 0) {
+      next.characters = keptChars;
+    }
+
+    const removedRelKeys = new Set(
+      (Array.isArray(edits.removedRelationshipKeys) ? edits.removedRelationshipKeys : [])
+        .map((k) => String(k || '').trim())
+        .filter(Boolean)
+    );
+    const updatedRels = (Array.isArray(edits.updatedRelationships) ? edits.updatedRelationships : []).filter(
+      (r) => r && r.speakerId && r.listenerId && r.speakerId !== 'unknown' && r.listenerId !== 'unknown'
+    );
+    const updatedRelKeys = new Set(
+      updatedRels.map((r) => `${String(r.speakerId).trim()}->${String(r.listenerId).trim()}`)
+    );
+    const keptRels = (next.relationships || []).filter((r) => {
+      if (!r?.speakerId || !r?.listenerId) return false;
+      const pk = `${String(r.speakerId).trim()}->${String(r.listenerId).trim()}`;
+      return !removedRelKeys.has(pk) && !updatedRelKeys.has(pk);
+    });
+    for (const r of updatedRels) {
+      const pk = `${String(r.speakerId).trim()}->${String(r.listenerId).trim()}`;
+      keptRels.push(mergeRelationshipRecord(r, existingRelByPair.get(pk)));
+    }
+    if (updatedRels.length > 0 || removedRelKeys.size > 0) {
+      next.relationships = keptRels;
+    }
+
+    const removedTermSrc = new Set(
+      (Array.isArray(edits.removedTermSources) ? edits.removedTermSources : [])
+        .map((s) => String(s || '').trim())
+        .filter(Boolean)
+    );
+    const updatedTerms = (Array.isArray(edits.updatedTerms) ? edits.updatedTerms : []).filter(
+      (t) => t && t.source?.trim() && t.target?.trim()
+    );
+    const updatedTermSrc = new Set(updatedTerms.map((t) => String(t.source).trim()));
+    if (updatedTerms.length > 0 || removedTermSrc.size > 0) {
+      const keptTerms = (next.terms || []).filter(
+        (t) => t?.source && !removedTermSrc.has(String(t.source).trim()) && !updatedTermSrc.has(String(t.source).trim())
+      );
+      for (const t of updatedTerms) {
+        keptTerms.push({ source: String(t.source).trim(), target: String(t.target).trim(), locked: Boolean(t.locked) });
+      }
+      next.terms = keptTerms;
+    }
+  } else {
+    // Legacy full-array mode (with optional baseCharacterIds/baseRelationshipKeys concurrency protection)
+    if (Array.isArray(edits.characters)) {
+      const baseCharIdSet = Array.isArray(edits.baseCharacterIds)
+        ? new Set(edits.baseCharacterIds.map((id) => String(id || '').trim()).filter(Boolean))
+        : null;
+      const incoming = edits.characters.filter((c) => c && c.id && c.name?.trim());
+      const incIds = new Set(incoming.map((c) => String(c.id).trim()));
+      const mergedChars = incoming.map((c) => mergeCharacterRecord(c, existingCharsById.get(String(c.id).trim())));
+      if (baseCharIdSet) {
+        for (const [id, prev] of existingCharsById.entries()) {
+          if (!incIds.has(id) && !baseCharIdSet.has(id)) mergedChars.push(structuredClone(prev));
         }
-        return { speakerId, listenerId, self, other, relationship, locked };
-      });
+      }
+      next.characters = mergedChars;
+    }
+    if (Array.isArray(edits.relationships)) {
+      const baseRelKeySet = Array.isArray(edits.baseRelationshipKeys)
+        ? new Set(edits.baseRelationshipKeys.map((k) => String(k || '').trim()).filter(Boolean))
+        : null;
+      const incoming = edits.relationships.filter(
+        (r) => r && r.speakerId && r.listenerId && r.speakerId !== 'unknown' && r.listenerId !== 'unknown'
+      );
+      const incKeys = new Set(incoming.map((r) => `${String(r.speakerId).trim()}->${String(r.listenerId).trim()}`));
+      const mergedRels = incoming.map((r) =>
+        mergeRelationshipRecord(r, existingRelByPair.get(`${String(r.speakerId).trim()}->${String(r.listenerId).trim()}`))
+      );
+      if (baseRelKeySet) {
+        for (const [pk, prev] of existingRelByPair.entries()) {
+          if (!incKeys.has(pk) && !baseRelKeySet.has(pk)) mergedRels.push(structuredClone(prev));
+        }
+      }
+      next.relationships = mergedRels;
+    }
+    if (Array.isArray(edits.terms)) {
+      next.terms = edits.terms
+        .filter((t) => t && t.source?.trim() && t.target?.trim())
+        .map((t) => ({
+          source: String(t.source).trim(),
+          target: String(t.target).trim(),
+          locked: Boolean(t.locked)
+        }));
+    }
   }
-  if (Array.isArray(edits.terms)) {
-    next.terms = edits.terms
-      .filter((t) => t && t.source?.trim() && t.target?.trim())
-      .map((t) => ({
-        source: String(t.source).trim(),
-        target: String(t.target).trim(),
-        locked: Boolean(t.locked)
-      }));
-  }
+
   if (edits.direction) next.direction = edits.direction;
   if (edits.stylePreset) next.stylePreset = edits.stylePreset;
 

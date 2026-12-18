@@ -271,16 +271,27 @@
     onSaveGlossary: async (edits) => {
       if (edits.seriesId) scope.seriesId = edits.seriesId;
       if (edits.chapterId) scope.chapterId = edits.chapterId;
+      const payload = {};
+      for (const k of [
+        'baseGlossaryVersion',
+        'updatedCharacters',
+        'removedCharacterIds',
+        'updatedRelationships',
+        'removedRelationshipKeys',
+        'updatedTerms',
+        'removedTermSources',
+        'characters',
+        'relationships',
+        'terms'
+      ]) {
+        if (edits[k] !== undefined) payload[k] = edits[k];
+      }
+      if (direction && direction !== (seriesMemory?.direction || 'auto')) payload.direction = direction;
+      if (stylePreset && stylePreset !== (seriesMemory?.stylePreset || 'auto')) payload.stylePreset = stylePreset;
       const res = await sendMsg({
         type: 'SAVE_SERIES_GLOSSARY',
         seriesId: scope.seriesId,
-        edits: {
-          characters: edits.characters,
-          relationships: edits.relationships,
-          terms: edits.terms,
-          direction,
-          stylePreset
-        }
+        edits: payload
       });
       if (res.ok) {
         seriesMemory = res.seriesMemory;

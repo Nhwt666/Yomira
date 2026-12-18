@@ -1,7 +1,5 @@
 import {
   createEmptySeriesMemory,
-  applyUserGlossaryEdit,
-  diffGlossaryEdits,
   deriveScopeIds
 } from '../core/context-memory.js';
 import { DEFAULT_PIPELINE_FLAGS, resolvePipelineFlags } from '../core/pipeline-contract.js';
@@ -9,8 +7,7 @@ import { validateEndpointUrl } from '../core/rate-limiter.js';
 import { defaultDetectorClient } from './detector-client.js';
 import {
   getSeriesMemory,
-  updateSeriesMemory,
-  invalidateSeriesTimelineFrom,
+  commitUserGlossaryEdit,
   setActiveConfigVersion,
   listAllSeriesMemories,
   clearTranslationCache,
@@ -651,32 +648,12 @@ async function handleContentMessage(msg, sender) {
     case 'SAVE_SERIES_GLOSSARY': {
       const seriesId = String(msg.seriesId || '').trim();
       if (!seriesId) return { ok: false, error: 'Thiếu seriesId.' };
-      const edits = msg.edits || {};
-      const existing = (await getSeriesMemory(seriesId)) || createEmptySeriesMemory(seriesId);
-      const diff = diffGlossaryEdits(existing, edits);
-      if (!diff.hasChanges && !msg.invalidateEvents) {
-        return {
-          ok: true,
-          seriesMemory: existing,
-          changed: false,
-          invalidation: {
-            invalidatedEventCount: 0,
-            invalidatedSnapshotCount: 0,
-            timelineVersion: existing.timelineVersion || 1
-          }
-        };
-      }
-      const updated = await updateSeriesMemory(seriesId, (cur) => applyUserGlossaryEdit(cur, edits));
-      // Only invalidate downstream events for relationship pairs actually edited/removed (BUG-17)
-      const affectedPairKeys = [...new Set([...diff.changedRelationships, ...diff.removedRelationships])];
       const fromPoint = msg.fromPoint || { chapterOrder: 0, pageIndex: 0, bubbleOrder: 0 };
-      const invalidation = await invalidateSeriesTimelineFrom(seriesId, fromPoint, {
-        inclusive: true,
-        invalidateEvents: affectedPairKeys.length > 0 || Boolean(msg.invalidateEvents),
-        onlyPairKeys: affectedPairKeys.length > 0 && !msg.invalidateEvents ? affectedPairKeys : null,
-        bumpTimelineVersion: false // already bumped atomically by applyUserGlossaryEdit
+      const res = await commitUserGlossaryEdit(seriesId, msg.edits || {}, {
+        fromPoint,
+        invalidateEvents: Boolean(msg.invalidateEvents)
       });
-      return { ok: true, seriesMemory: updated, changed: true, invalidation };
+      return res;
     }
 
     case 'CHECK_ORIGIN_PERMISSION': {

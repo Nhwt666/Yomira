@@ -2577,7 +2577,11 @@ test('Scenario 20: OpenRouter served model name mismatch still hits cache, cropC
     const saveBtn = tb.drawer.children.find((c) => c.tagName === 'BUTTON' && c.textContent.includes('Lưu Glossary'));
     saveBtn.click();
     assert.deepEqual(
-      saved[0].characters.map((c) => c.name),
+      JSON.parse(JSON.stringify(saved[0].removedCharacterIds)),
+      ['c01', 'c02']
+    );
+    assert.deepEqual(
+      applyUserGlossaryEdit(tb.state.seriesMemory, saved[0]).characters.map((c) => c.name),
       ['C']
     );
   }

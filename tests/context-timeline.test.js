@@ -51,6 +51,7 @@ import {
   putRelationEvent,
   listRelationEventsForSeries,
   invalidateSeriesTimelineFrom,
+  commitUserGlossaryEdit,
   getGeometryCache,
   putGeometryCache,
   getRepairState,
@@ -1597,4 +1598,248 @@ test('BUG-17: diffGlossaryEdits skips no-op saves & prevents character-only edit
   assert.equal(eventsAfter.find((e) => e.speakerId === 'c01')?.status, 'verified', 'Unchanged c01->c02 MUST remain verified');
   assert.equal(eventsAfter.find((e) => e.speakerId === 'c03')?.status, 'verified', 'Unchanged c03->c04 MUST remain verified');
   assert.equal((await getSeriesMemory(seriesId)).timelineVersion, mem.timelineVersion, 'TimelineVersion MUST not bump for name-only edit without relationship change');
+});
+
+// --- 7. Multi-Tab Glossary Patch, Unlocked User Relationship & Atomic Rollback Tests (BUG-19, BUG-20, BUG-22) ---
+
+test('BUG-19: Concurrent two-tab Glossary patch save preserves AI/Tab-2 discoveries and deletes only explicitly removed entries', async () => {
+  const mockIdb = createMockIndexedDB();
+  globalThis.indexedDB = mockIdb;
+  resetDBConnection();
+
+  const seriesId = 'site/bug19';
+  // Initial state when Tab 1 opens Glossary: A, B, A->B
+  let mem = mergeSeriesMemory(
+    createEmptySeriesMemory(seriesId),
+    {
+      characters: [
+        { id: 'A', name: 'An', aliases: [] },
+        { id: 'B', name: 'Bình', aliases: [] }
+      ],
+      relationships: [
+        { speakerId: 'A', listenerId: 'B', self: 'tớ', other: 'cậu', relationship: 'bạn' }
+      ]
+    },
+    { chapterOrder: 1, pageIndex: 0, bubbleOrder: 1 }
+  );
+  await saveSeriesMemory(mem);
+
+  // Tab 2 / background AI discovers character C and relationship C->B before Tab 1 clicks Save!
+  mem = mergeSeriesMemory(
+    mem,
+    {
+      characters: [{ id: 'C', name: 'Cường', aliases: [] }],
+      relationships: [
+        { speakerId: 'C', listenerId: 'B', self: 'em', other: 'chị', relationship: 'em trai' }
+      ]
+    },
+    { chapterOrder: 2, pageIndex: 0, bubbleOrder: 1 }
+  );
+  await saveSeriesMemory(mem);
+  await putRelationEvent(
+    createRelationEvent({
+      seriesId,
+      chapterOrder: 2,
+      pageIndex: 0,
+      bubbleOrder: 1,
+      speakerId: 'C',
+      listenerId: 'B',
+      self: 'em',
+      other: 'chị'
+    })
+  );
+
+  // Tab 1 sends a stale patch locking only A (never saw C or C->B!)
+  const saveRes = await commitUserGlossaryEdit(seriesId, {
+    baseGlossaryVersion: 1,
+    updatedCharacters: [{ id: 'A', name: 'An', locked: true }],
+    removedCharacterIds: [],
+    updatedRelationships: [],
+    removedRelationshipKeys: []
+  });
+  assert.equal(saveRes.ok, true);
+  assert.equal(saveRes.changed, true);
+
+  const after = await getSeriesMemory(seriesId);
+  assert.deepEqual(after.characters.map((c) => c.id).sort(), ['A', 'B', 'C'], 'Tab 2 character C MUST survive Tab 1 stale patch save');
+  assert.equal(after.characters.find((c) => c.id === 'A').locked, true);
+  assert.ok(after.relationships.some((r) => r.speakerId === 'C' && r.listenerId === 'B'), 'C->B relationship MUST survive');
+  const evCB = (await listRelationEventsForSeries(seriesId)).find((e) => e.speakerId === 'C' && e.listenerId === 'B');
+  assert.equal(evCB?.status, 'verified', 'Unedited C->B RelationEvent MUST stay verified');
+
+  // Explicit deletion removes ONLY targeted character B while keeping A and C
+  await commitUserGlossaryEdit(seriesId, {
+    updatedCharacters: [],
+    removedCharacterIds: ['B'],
+    updatedRelationships: [],
+    removedRelationshipKeys: ['A->B']
+  });
+  const afterDel = await getSeriesMemory(seriesId);
+  assert.deepEqual(afterDel.characters.map((c) => c.id).sort(), ['A', 'C']);
+  assert.equal(afterDel.relationships.some((r) => r.speakerId === 'A' && r.listenerId === 'B'), false);
+  assert.equal(afterDel.relationships.some((r) => r.speakerId === 'C' && r.listenerId === 'B'), true);
+});
+
+test('BUG-20: Unlocked user-edited relationship stays visible in timeline & prompt and evolves cleanly; locked stays protected', () => {
+  const seriesId = 'site/bug20';
+  let mem = mergeSeriesMemory(
+    createEmptySeriesMemory(seriesId),
+    {
+      characters: [
+        { id: 'A', name: 'An', aliases: [] },
+        { id: 'B', name: 'Bình', aliases: [] }
+      ],
+      relationships: [
+        { speakerId: 'A', listenerId: 'B', self: 'tớ', other: 'cậu', relationship: 'bạn' }
+      ]
+    },
+    { chapterOrder: 1, pageIndex: 0, bubbleOrder: 1 }
+  );
+
+  // User edits A->B to newSelf/newOther WITHOUT locking!
+  const edited = applyUserGlossaryEdit(mem, {
+    updatedRelationships: [
+      { speakerId: 'A', listenerId: 'B', self: 'newSelf', other: 'newOther', relationship: 'đồng nghiệp', locked: false }
+    ],
+    removedRelationshipKeys: []
+  });
+  const savedRel = edited.relationships.find((r) => r.speakerId === 'A' && r.listenerId === 'B');
+  assert.equal(savedRel.source, 'user');
+  assert.equal(savedRel.locked, false);
+
+  const ch5State = resolvePrePageTimelineState({ seriesMemory: edited, events: [], chapterOrder: 5, pageIndex: 0 });
+  const ch5Rel = ch5State.relationships.find((r) => r.speakerId === 'A' && r.listenerId === 'B');
+  assert.ok(ch5Rel, 'Unlocked user-edited relationship MUST remain active in timeline state');
+  assert.equal(ch5Rel.self, 'newSelf');
+  const prompt = buildTranslationPrompt({
+    seriesMemory: ch5State,
+    chapterContext: { sceneSummary: '', recentLines: [] },
+    direction: 'rtl',
+    stylePreset: 'auto'
+  });
+  assert.equal(JSON.stringify(prompt).includes('newSelf'), true, 'Prompt MUST include unlocked user-edited self pronoun');
+  assert.equal(JSON.stringify(prompt).includes('newOther'), true, 'Prompt MUST include unlocked user-edited other pronoun');
+
+  // Later verified AI event at Ch 21 evolves UNLOCKED user relationship
+  const ch21Event = createRelationEvent({
+    seriesId,
+    chapterOrder: 21,
+    pageIndex: 0,
+    bubbleOrder: 1,
+    speakerId: 'A',
+    listenerId: 'B',
+    self: 'anh',
+    other: 'em',
+    relationship: 'người yêu'
+  });
+  const ch22Unlocked = resolvePrePageTimelineState({ seriesMemory: edited, events: [ch21Event], chapterOrder: 22, pageIndex: 0 });
+  assert.equal(ch22Unlocked.relationships.find((r) => r.speakerId === 'A' && r.listenerId === 'B')?.self, 'anh');
+
+  // When LOCKED, Ch 21 AI event MUST NOT override user setting
+  const lockedMem = applyUserGlossaryEdit(edited, {
+    updatedRelationships: [
+      { speakerId: 'A', listenerId: 'B', self: 'newSelf', other: 'newOther', relationship: 'đồng nghiệp', locked: true }
+    ],
+    removedRelationshipKeys: []
+  });
+  const ch22Locked = resolvePrePageTimelineState({ seriesMemory: lockedMem, events: [ch21Event], chapterOrder: 22, pageIndex: 0 });
+  assert.equal(ch22Locked.relationships.find((r) => r.speakerId === 'A' && r.listenerId === 'B')?.self, 'newSelf');
+});
+
+test('BUG-22: Mid-transaction IndexedDB abort inside commitUserGlossaryEdit rolls back seriesMemory, relation_events, and chapterProgress together', async () => {
+  const mockIdb = createMockIndexedDB();
+  globalThis.indexedDB = mockIdb;
+  resetDBConnection();
+
+  const seriesId = 'site/bug22';
+  const initMem = mergeSeriesMemory(
+    createEmptySeriesMemory(seriesId),
+    {
+      characters: [
+        { id: 'A', name: 'An', aliases: [] },
+        { id: 'B', name: 'Bình', aliases: [] }
+      ],
+      relationships: [
+        { speakerId: 'A', listenerId: 'B', self: 'tớ', other: 'cậu', relationship: 'bạn' }
+      ]
+    },
+    { chapterOrder: 1, pageIndex: 0, bubbleOrder: 1 }
+  );
+  await saveSeriesMemory(initMem);
+  await putRelationEvent(
+    createRelationEvent({
+      seriesId,
+      chapterOrder: 1,
+      pageIndex: 0,
+      bubbleOrder: 1,
+      speakerId: 'A',
+      listenerId: 'B',
+      self: 'tớ',
+      other: 'cậu'
+    })
+  );
+  const ch1 = createEmptyChapterState(seriesId, 'ch-1', 1);
+  ch1.snapshotsByPage[0] = { sceneSummary: 'Old valid', recentLines: [], needsReview: false };
+  await saveChapterProgress(ch1);
+
+  // Inject failure during chapterProgress write inside commitUserGlossaryEdit transaction
+  const origOpen = mockIdb.open.bind(mockIdb);
+  mockIdb.open = (...args) => {
+    const req = origOpen(...args);
+    const origOnSuccess = req.onsuccess;
+    Object.defineProperty(req, 'onsuccess', {
+      configurable: true,
+      get: () => origOnSuccess,
+      set: (fn) => {
+        const wrapped = (ev) => {
+          const db = ev.target.result;
+          const origTx = db.transaction.bind(db);
+          db.transaction = (stores, mode) => {
+            const tx = origTx(stores, mode);
+            const origObjStore = tx.objectStore.bind(tx);
+            tx.objectStore = (name) => {
+              const store = origObjStore(name);
+              if (name === 'chapterProgress' && mode === 'readwrite') {
+                const origPut = store.put.bind(store);
+                store.put = () => {
+                  tx.error = new Error('Simulated disk quota failure');
+                  tx.abort();
+                  return origPut;
+                };
+              }
+              return store;
+            };
+            return tx;
+          };
+          return fn?.(ev);
+        };
+        Object.defineProperty(req, 'onsuccess', { value: wrapped, configurable: true, writable: true });
+      }
+    });
+    return req;
+  };
+  resetDBConnection();
+
+  await assert.rejects(
+    () =>
+      commitUserGlossaryEdit(seriesId, {
+        updatedRelationships: [
+          { speakerId: 'A', listenerId: 'B', self: 'anh', other: 'em', relationship: 'người yêu', locked: true }
+        ],
+        removedRelationshipKeys: []
+      }),
+    /aborted|quota/i
+  );
+
+  // Verify ALL 3 stores rolled back cleanly to pre-save state!
+  mockIdb.open = origOpen;
+  resetDBConnection();
+  const memAfter = await getSeriesMemory(seriesId);
+  assert.equal(memAfter.glossaryVersion, initMem.glossaryVersion, 'seriesMemory glossaryVersion MUST roll back');
+  assert.equal(memAfter.relationships[0].self, 'tớ', 'seriesMemory relationship MUST roll back');
+  const eventsAfter = await listRelationEventsForSeries(seriesId);
+  assert.equal(eventsAfter[0].status, 'verified', 'relation_events MUST roll back to verified');
+  const chAfter = await getChapterProgress(seriesId, 'ch-1');
+  assert.equal(chAfter.snapshotsByPage[0].needsReview, false, 'chapterProgress snapshot MUST roll back');
+  assert.equal(Boolean(chAfter.snapshotsByPage[0].invalidated), false);
 });
